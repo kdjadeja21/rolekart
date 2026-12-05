@@ -1,6 +1,6 @@
 # Status
 
-As of 5 Dec 2026, 23:38 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
+As of 6 Dec 2026, 00:05 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
 
 Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freeze the contract, hand-fire a mock sweep and match, then run 10 seed profiles overnight and confirm shared sweeps and a 07:00 finish. The database schema, agent API, and `pg_cron` scheduler from later phases already live in this repo so that test can run for real.
 
@@ -24,12 +24,22 @@ Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freez
 | Overnight window, Sunday 6 Dec 2026 into Monday 7 Dec 2026, 00:00 to 07:00 IST | Pending. Runs only on `run_days`. This is the next Monday window. |
 | At 07:00 IST on 7 Dec 2026, `select rolekart.phase0_report('2026-12-07');` | Pending. Pass means `checks` shows `one_sweep_per_segment: true`, `shared_segments: 3`, `profiles_due: 10`, `matches_succeeded: 10`, `all_matches_before_ready_by: true`. |
 
+## Phase 1 and 2 slice (overnight 5 to 6 Dec 2026)
+
+Goal approved at 23:46 IST: by about 07:00 IST the owner can log in, add a profile, press Run now, and see matches with NEW tags and only active contacts once the Worker finishes.
+
+| Item | State |
+| --- | --- |
+| User API: auth, profiles (409, Idempotency-Key), PATCH, POST /runs, runs, matches, seen, usage | In review. No migration needed. Tests in `test/user-api.test.ts`. |
+| Dashboard: login, profiles, Run now, matches | Not started in this PR. |
+| Supabase Auth URL settings (Site URL, redirect URLs) | Needs the owner in the Supabase dashboard. See operations. |
+
 ## Deferred
 
 These are not Phase 0 work. They come from later sections of the design, or were explicitly left alone.
 
 - **Email.** Monday recap, `recipient_email`, `deliveries` table, Resend, `send-weekly-email` Edge Function. Specified under "Future: email delivery" in the design.
-- **Dashboard and user profile API.** Phase 2 in the design: a minimal dashboard with NEW tags and active contacts, plus `POST /profiles` (409 and Idempotency-Key), `PATCH`, and `POST /runs`. `app/page.tsx` currently says the dashboard arrives in Phase 2.
+- **User API leftovers.** `DELETE /profiles/{id}`, resume upload, `GET /profiles/{id}/digest/latest`, rate limits on `POST /profiles` (Phase 5).
 - **Phase 2 live test** with Adityasinh's profile and two more, including a shared-segment case and a `fallback_search` case, after the owner confirms the portfolio URL.
 - **Daily weekday runs** as a paid upgrade.
 - **`postgres.js` 4.x.** The API stays on 3.4.10, which matches current Supabase serverless docs.

@@ -4,6 +4,8 @@ Notable changes to this repository, by merge date in IST (`Asia/Calcutta`).
 
 ## Unreleased
 
+- Phase 1 user API (PR "Phase 1 user API"). Supabase Auth access tokens verified in each route handler (ES256, local JWKS check). `GET /me` (creates the `users` row on first call), `POST /profiles` (server `identity_key`, 409 `profile_exists`, `Idempotency-Key` replay), `GET /profiles`, `GET`/`PATCH /profiles/{id}`, `POST /runs` (on-demand, 202 / 409 `run_in_progress` / 429 `on_demand_limit_reached`), `GET /runs/{id}`, `GET /profiles/{id}/runs`, `GET /profiles/{id}/matches` (NEW tags, active contacts only, filters, cursor), `POST /matches/{id}/seen`, `GET /profiles/{id}/usage`. Queries run as the `authenticated` role with the caller's claims, so RLS enforces ownership. No migration.
+
 ## 5 Dec 2026
 
 - [PR #6](https://github.com/kdjadeja21/rolekart/pull/6), merged 23:36 IST. Project docs: README refresh, `docs/architecture.md`, `docs/decisions.md`, `docs/status.md`, `docs/operations.md`, this changelog, and `CONTRIBUTING.md`. Reconcile `docs/phase0-runbook.md` with the live setup.

@@ -58,3 +58,17 @@ There was no supported way to queue a run outside `run_days` and the overnight w
 - **The reaper enforces deadlines on `on_demand` runs.** It retries once, then times out, the same as sweeps and matches.
 - **Only an active profile can be triggered.** The functions are not callable by `anon` or `authenticated`.
 - **Known limit.** The sweep date comes from the segment's time zone and the `on_demand` date from the profile owner's. They match in Phase 0 (all IST). Revisit if profiles span time zones.
+
+## 6 Dec 2026: Phase 1 user API
+
+Approved by the owner at 23:46 IST on 5 Dec 2026 as part of the overnight end-to-end slice.
+
+- **User tokens are verified locally.** The project signs Supabase Auth tokens with ES256. Route handlers check signature, issuer `https://srfnpqxlfiytfksbxcoe.supabase.co/auth/v1`, audience `authenticated`, expiry, and `role = authenticated` against the cached JWKS (`jose`). No Auth server call per request. Anonymous sign-ins are refused.
+- **RLS is the enforcement, not just a backstop.** Every user request runs in one transaction as the Postgres role `authenticated`, with `request.jwt.claims` set from the verified token, so the existing policies decide what is visible. Two steps switch back to the service role, and only after ownership was checked under RLS: computing `identity_key` for the 409 lookup (the function lives in the unexposed `rolekart` schema) and calling `rolekart.trigger_run_now`, which `authenticated` cannot execute.
+- **The API paths follow the spec** (`/profiles`, `/runs`, `/matches`) at the site root. The dashboard lives under `/dashboard` and `/login` so pages never collide with API routes.
+- **The publishable Supabase key and URL are committed** in `src/lib/supabase-public.ts` with env overrides (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). They are public by design and ship in every browser bundle. This avoids a Vercel env change. No secret is committed.
+- **`users` rows are created by the API** on the first authenticated call (`GET /me` or `POST /profiles`), with the email from the token and the browser's time zone (`X-RK-Timezone`, default `Asia/Kolkata`). No trigger on `auth.users`.
+- **POST /profiles idempotency.** Both a 201 and a 409 are stored in `idempotency_keys` and replayed as-is for the same user and key, with `Idempotent-Replayed: true`. Concurrent retries of one key are serialised with a transaction advisory lock. Validation errors (422) are not stored, so a fixed body can be retried with the same key.
+- **POST /runs.** Reuses `rolekart.trigger_run_now`. 409 `run_in_progress` while the profile has an unfinished `on_demand` run. 429 `on_demand_limit_reached` after `on_demand_runs_per_user_per_day` runs for the user's local date. That key is optional in `rolekart.config`; the code default is 3 (open question 5, a product decision). After a 202 the API calls `rolekart.dispatch_queued_runs()` once so the run does not wait for the next 15-minute tick. `in_flight_cap` and sweep-first ordering still apply.
+- **Real context needs no flag change.** `RK_MOCK_CONTEXT=1` only intercepts the two fixture run ids. Any other run id, including user-triggered runs, already reads and writes the database. Turning mock off is still the plan before the overnight run.
+- **Deferred:** `DELETE /profiles/{id}`, resume upload, `GET /profiles/{id}/digest/latest`, and rate limits on `POST /profiles` (Phase 5).
