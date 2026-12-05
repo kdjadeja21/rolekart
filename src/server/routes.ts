@@ -2,7 +2,7 @@
 import type { RunScope } from "../../supabase/functions/_shared/crypto.ts";
 import { getContext, postResults, postStatus, type ApiResult } from "./agent.ts";
 import { authenticateAgent, isUuid } from "./auth.ts";
-import { getDb } from "./db.ts";
+import { getDb, type Queryable } from "./db.ts";
 import { isFixtureRun, mockContext, mockResults, mockStatus } from "./mock.ts";
 
 const MAX_BODY_BYTES = 512 * 1024;
@@ -10,13 +10,17 @@ const NONCE_WINDOW_SECONDS = 300;
 
 const respond = (r: ApiResult) => Response.json(r.body, { status: r.status });
 
+// Lazy handle so a missing DATABASE_URL cannot turn an unauthenticated call into a 500:
+// the database is only touched after the token has been verified.
+const lazyDb: Queryable = { query: (text, params) => getDb().query(text, params) };
+
 async function guard(req: Request, runId: string, scope: RunScope) {
   if (!isUuid(runId)) return { error: respond({ status: 404, body: { error: "run_not_found" } }) };
   const secret = process.env.RK_RUN_TOKEN_SECRET;
   if (!secret) return { error: respond({ status: 500, body: { error: "server_misconfigured" } }) };
   const mock = process.env.RK_MOCK_CONTEXT === "1" && isFixtureRun(runId);
   const now = new Date();
-  const auth = await authenticateAgent(mock ? null : getDb(), req.headers, runId, scope, {
+  const auth = await authenticateAgent(mock ? null : lazyDb, req.headers, runId, scope, {
     secret,
     now,
     windowSeconds: NONCE_WINDOW_SECONDS,
