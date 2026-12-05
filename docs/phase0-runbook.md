@@ -17,6 +17,7 @@ profiles in the same segment share one sweep and every match run finishes before
 | Schema, RLS, identity_key + segment triggers, usage views | `supabase/migrations/20261205120000_phase0_core_schema.sql` |
 | tick / dispatch / reap / cleanup / contact-refresh + `rolekart.phase0_report()` | `supabase/migrations/20261205120100_phase0_scheduling_functions.sql` |
 | pg_cron registrations (pg_cron + pg_net only; no Vercel Cron) | `supabase/migrations/20261205120200_phase0_cron_jobs.sql` |
+| Advisor fix: index on `matches.job_id` | `supabase/migrations/20261205120300_phase0_advisor_fixes.sql` |
 | dispatch-runs Edge Function (Vault secrets, signs + POSTs the webhook) | `supabase/functions/dispatch-runs/index.ts` |
 | 10 test profiles (3 shared segments + 1 fallback) | `supabase/seed/phase0_test_profiles.sql` |
 | Fire a fixture webhook by hand | `scripts/fire-fixture.ts` |
@@ -37,16 +38,26 @@ is open question 1). The Worker then calls, on `callback_url`:
 Every call: `Authorization: Bearer <run_token>`, `X-RK-Timestamp: <unix seconds>` (within 300 s),
 `X-RK-Nonce: <unique 8-128 chars>`.
 
-## Steps to run it (each needs Krushnasinh's go-ahead where marked)
+## Project
 
-1. **[approval] Supabase project.** There is no RoleKart project yet. Create a dedicated one (suggested:
-   `rolekart`, region `ap-south-1`, free plan) or name an existing non-production project to use.
-2. **[approval] Apply the three migrations** in `supabase/migrations/` in order.
-3. **[approval] Deploy the Edge Function**: `supabase functions deploy dispatch-runs` (config sets
-   `verify_jwt = false`; the function checks its own bearer from Vault).
-4. **Vault secrets** (SQL editor, never committed):
+- Name: `rolekart`
+- Ref: `srfnpqxlfiytfksbxcoe`
+- Region: `ap-south-1` (Mumbai)
+- Dashboard: https://supabase.com/dashboard/project/srfnpqxlfiytfksbxcoe
+- API: https://srfnpqxlfiytfksbxcoe.supabase.co
+- dispatch-runs (deployed, `verify_jwt = false`): https://srfnpqxlfiytfksbxcoe.supabase.co/functions/v1/dispatch-runs
+
+Migrations `phase0_core_schema`, `phase0_scheduling_functions`, `phase0_cron_jobs`, and
+`phase0_advisor_fixes` are applied. pg_cron, pg_net, and Vault are enabled. The five cron jobs
+are registered. Vault is empty on purpose until the Worker secrets are known; without
+`rolekart_dispatch_fn_url` and `rolekart_dispatch_fn_auth`, `dispatch_queued_runs()` logs a
+warning and posts nothing.
+
+## Steps still needed (each needs Krushnasinh's go-ahead where marked)
+
+1. **Vault secrets** (SQL editor, never committed):
    ```sql
-   select vault.create_secret('https://<ref>.supabase.co/functions/v1/dispatch-runs', 'rolekart_dispatch_fn_url');
+   select vault.create_secret('https://srfnpqxlfiytfksbxcoe.supabase.co/functions/v1/dispatch-runs', 'rolekart_dispatch_fn_url');
    select vault.create_secret('<random 32+ bytes>', 'rolekart_dispatch_fn_auth');
    select vault.create_secret('<RoleKart Worker routine webhook URL>', 'rolekart_webhook_url');
    select vault.create_secret('<random 32+ bytes, shared with the Worker>', 'rolekart_webhook_secret');
@@ -55,17 +66,17 @@ Every call: `Authorization: Bearer <run_token>`, `X-RK-Timestamp: <unix seconds>
    -- optional, only if the routine requires its own bearer:
    select vault.create_secret('<routine bearer>', 'rolekart_webhook_bearer');
    ```
-5. **[approval] Vercel project** for this repo with env `DATABASE_URL` (pooler, transaction mode) and
+2. **[approval] Vercel project** for this repo with env `DATABASE_URL` (pooler, transaction mode) and
    `RK_RUN_TOKEN_SECRET` (= `rolekart_run_token_secret`). The Worker must reach the API without Vercel
    deployment protection, so this is a public deployment.
-6. **Spike (by hand).** Deploy once with `RK_MOCK_CONTEXT=1`, then
+3. **Spike (by hand).** Deploy once with `RK_MOCK_CONTEXT=1`, then
    `node scripts/fire-fixture.ts sweep --send` and `... match --send`. The Worker should read the fixture
    context and post a sample result of each kind (expect `200 {"accepted":1,...,"mock":true}`).
-7. **Seed.** Sign up the owner account through Supabase Auth, then run
+4. **Seed.** Sign up the owner account through Supabase Auth, then run
    `select set_config('rolekart.seed_email', '<email>', false);` and `supabase/seed/phase0_test_profiles.sql`.
-8. **Overnight.** Runs happen only on run_days (Mon/Wed/Fri). Next window: Sunday night into
+5. **Overnight.** Runs happen only on run_days (Mon/Wed/Fri). Next window: Sunday night into
    **Monday 7 Dec 2026, 00:00-07:00 IST**. Set `RK_MOCK_CONTEXT=0` before then.
-9. **Check at 07:00 IST**: `select rolekart.phase0_report('2026-12-07');` Pass = `checks` shows
+6. **Check at 07:00 IST**: `select rolekart.phase0_report('2026-12-07');` Pass = `checks` shows
    `one_sweep_per_segment: true`, `shared_segments: 3`, `profiles_due: 10`, `matches_succeeded: 10`,
    `all_matches_before_ready_by: true`. Weekly usage: `public.usage_by_segment_week`, `public.usage_by_profile_week`.
 
