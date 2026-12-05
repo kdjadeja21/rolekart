@@ -1,0 +1,7 @@
+# Minimal Supabase CLI config for RoleKart. Link with: supabase link --project-ref <ref>
+project_id = "rolekart"
+
+[functions.dispatch-runs]
+# Called by pg_net from rolekart.dispatch_queued_runs(); it checks its own bearer
+# (Vault secret rolekart_dispatch_fn_auth) instead of a Supabase JWT.
+verify_jwt = false

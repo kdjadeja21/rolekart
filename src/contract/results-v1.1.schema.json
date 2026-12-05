@@ -1,0 +1,550 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rolekart-results-1.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "kind",
+    "batch"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.1"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "kind": {
+      "enum": [
+        "sweep",
+        "match",
+        "fallback"
+      ]
+    },
+    "batch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "final"
+      ],
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "final": {
+          "type": "boolean"
+        }
+      }
+    },
+    "jobs": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/job"
+      }
+    },
+    "matches": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/match_item"
+      }
+    },
+    "profile_insights": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 60
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sources_searched": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "candidates_found": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "link_checked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "contacts_refreshed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "contacts_reused": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "sweep"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "jobs"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "match"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "matches"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "fallback"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "jobs",
+          "matches"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "match_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match",
+        "trending"
+      ],
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "apply_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "match": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "match_pct",
+            "why"
+          ],
+          "properties": {
+            "match_pct": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "matched_skills": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "missing_skills": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "trending": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "is_trending"
+          ],
+          "properties": {
+            "is_trending": {
+              "type": "boolean"
+            },
+            "trend_reason": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "skill_gap": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "skills"
+              ],
+              "properties": {
+                "skills": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "suggested_project": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "is_trending": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "trend_reason",
+              "skill_gap"
+            ]
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "job_id"
+          ]
+        },
+        {
+          "required": [
+            "apply_url"
+          ]
+        }
+      ]
+    },
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "company",
+        "job_type",
+        "apply_url",
+        "source",
+        "link"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "company": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "x_status"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "website": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            },
+            "linkedin_url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^https://([a-z]+\\.)?linkedin\\.com/company/"
+            },
+            "linkedin_checked_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "x_handle": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[A-Za-z0-9_]{1,15}$"
+            },
+            "x_handle_checked_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "x_status": {
+              "enum": [
+                "found",
+                "not_found"
+              ]
+            }
+          }
+        },
+        "job_type": {
+          "enum": [
+            "full_time",
+            "internship",
+            "contract",
+            "freelance"
+          ]
+        },
+        "location_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "is_remote": {
+          "type": "boolean"
+        },
+        "pay": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "min": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "max": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "currency": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "period": {
+              "enum": [
+                "month",
+                "year",
+                "hour",
+                "project",
+                null
+              ]
+            }
+          }
+        },
+        "deadline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "apply_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "source": {
+          "enum": [
+            "internshala",
+            "linkedin",
+            "wellfound",
+            "yc",
+            "hn",
+            "company_site",
+            "other"
+          ]
+        },
+        "source_job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "posted_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "link": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "checked_at"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "closed",
+                "unverified",
+                "blocked"
+              ]
+            },
+            "http_status": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "checked_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "contacts": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/contact"
+          }
+        }
+      }
+    },
+    "contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "role_kind",
+        "evidence_url",
+        "confidence"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role_kind": {
+          "enum": [
+            "founder",
+            "cto",
+            "recruiter",
+            "other"
+          ]
+        },
+        "linkedin_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^https://([a-z]+\\.)?linkedin\\.com/in/"
+        },
+        "x_handle": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Za-z0-9_]{1,15}$"
+        },
+        "evidence_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "stale",
+            "left"
+          ]
+        },
+        "last_checked_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "linkedin_url"
+          ],
+          "properties": {
+            "linkedin_url": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "required": [
+            "x_handle"
+          ],
+          "properties": {
+            "x_handle": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

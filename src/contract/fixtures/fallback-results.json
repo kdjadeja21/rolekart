@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.1",
+  "run_id": "7c1e0000-0000-4000-8000-000000000002",
+  "kind": "fallback",
+  "batch": { "seq": 1, "final": true },
+  "jobs": [
+    {
+      "title": "Product Analyst",
+      "company": { "name": "Fixture Fintech Pvt Ltd", "website": null, "x_status": "not_found" },
+      "job_type": "full_time",
+      "location_text": "Bengaluru / Remote",
+      "cities": ["Bengaluru"],
+      "is_remote": true,
+      "apply_url": "https://wellfound.com/jobs/fixture-product-analyst",
+      "source": "wellfound",
+      "link": { "status": "unverified", "checked_at": "2026-12-07T02:10:00Z" }
+    }
+  ],
+  "matches": [
+    {
+      "apply_url": "https://wellfound.com/jobs/fixture-product-analyst",
+      "match": { "match_pct": 72, "why": "Backend background and SQL fit a product analytics role." },
+      "trending": {
+        "is_trending": true,
+        "trend_reason": "Fintech PM-adjacent roles up this month in Bengaluru",
+        "skill_gap": { "skills": ["Product analytics"], "suggested_project": "Ship a funnel dashboard on public data" }
+      }
+    }
+  ]
+}

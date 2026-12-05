@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.1",
+  "run": {
+    "id": "aa100000-0000-4000-8000-000000000001",
+    "type": "sweep",
+    "local_date": "2026-12-07",
+    "results_ready_by": "2026-12-07T01:30:00+05:30"
+  },
+  "segment": {
+    "id": "c3e10000-0000-4000-8000-000000000004",
+    "segment_key": "internship|ahmedabad,gandhinagar,remote|fullstack",
+    "role_type": "internship",
+    "locations": ["Ahmedabad", "Gandhinagar", "Remote"],
+    "is_remote": true,
+    "stack_family": "fullstack",
+    "sources": ["internshala", "linkedin", "wellfound", "yc", "hn"]
+  },
+  "contact_refresh_days": 30,
+  "known_companies": [
+    {
+      "company_key": "tellis.com",
+      "linkedin_url": "https://www.linkedin.com/company/tellis",
+      "linkedin_checked_at": "2026-11-01T03:10:00Z",
+      "x_handle": null,
+      "x_handle_checked_at": null,
+      "contacts": [
+        {
+          "id": "d9aa0000-0000-4000-8000-000000000005",
+          "name": "A. Founder",
+          "last_checked_at": "2026-11-01T03:10:00Z",
+          "status": "active",
+          "refresh": true
+        }
+      ]
+    }
+  ]
+}

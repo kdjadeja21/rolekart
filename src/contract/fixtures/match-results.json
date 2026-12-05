@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.1",
+  "run_id": "7c1e0000-0000-4000-8000-000000000002",
+  "kind": "match",
+  "batch": { "seq": 1, "final": true },
+  "matches": [
+    {
+      "job_id": "f10c0000-0000-4000-8000-000000000003",
+      "match": {
+        "match_pct": 90,
+        "why": "React, Node REST APIs and MongoDB/SQL match; PHP is the only gap.",
+        "matched_skills": ["React", "Node", "MongoDB"],
+        "missing_skills": ["PHP"]
+      },
+      "trending": { "is_trending": false }
+    }
+  ],
+  "profile_insights": { "skills": ["React", "Next.js", "Node", "Firebase", "Tailwind"] }
+}
