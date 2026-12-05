@@ -4,10 +4,11 @@ Notable changes to this repository, by merge date in IST (`Asia/Calcutta`).
 
 ## Unreleased
 
-- [PR #6](https://github.com/kdjadeja21/rolekart/pull/6) (open): project docs. README refresh, `docs/architecture.md`, `docs/decisions.md`, `docs/status.md`, `docs/operations.md`, this changelog, and `CONTRIBUTING.md`. Reconcile `docs/phase0-runbook.md` with the live setup.
-- [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) (open): `rolekart.trigger_run_now` and `rolekart.trigger_sweep_now` queue a run now, ignoring `run_days` and the overnight window. `trigger_sweep_now` returns a status instead of silently reusing a sweep. A second migration makes dispatch hold an `on_demand` run until its mapped sweeps finish and makes the reaper enforce `on_demand` deadlines. `anon` and `authenticated` cannot execute the new functions. Runtime logs include Zod issue paths on HTTP 422. Do not apply the migrations until the PR is merged.
-
 ## 5 Dec 2026
+
+- [PR #6](https://github.com/kdjadeja21/rolekart/pull/6), merged 23:36 IST. Project docs: README refresh, `docs/architecture.md`, `docs/decisions.md`, `docs/status.md`, `docs/operations.md`, this changelog, and `CONTRIBUTING.md`. Reconcile `docs/phase0-runbook.md` with the live setup.
+- [PR #5](https://github.com/kdjadeja21/rolekart/pull/5), merged 23:36 IST. `rolekart.trigger_run_now` and `rolekart.trigger_sweep_now` queue a run now, ignoring `run_days` and the overnight window. `trigger_sweep_now` returns a status instead of silently reusing a sweep. A second migration makes dispatch hold an `on_demand` run until its mapped sweeps finish and makes the reaper enforce `on_demand` deadlines. `anon` and `authenticated` cannot execute the new functions. Runtime logs include Zod issue paths on HTTP 422. Both migrations (`phase0_manual_trigger`, `phase0_on_demand_dispatch_reap`) were applied to the live project after the merge, at 23:37 IST.
+
 
 - [PR #4](https://github.com/kdjadeja21/rolekart/pull/4), merged 23:04 IST. Align `postgres.js` with current Supabase serverless docs: `{ max: 1, prepare: false, ssl: "require" }` on the API client and on `dispatch-runs`. Bump `postgres` from 3.4.7 to 3.4.10. Document the transaction pooler (port 6543) in `.env.example`.
 - [PR #3](https://github.com/kdjadeja21/rolekart/pull/3), merged 12:56 IST. Log one JSON line per agent request (`route`, `run_id`, `mock`, `status`, `ms`) so Vercel runtime logs show Worker callbacks. No headers, tokens, or bodies.

@@ -1,6 +1,6 @@
 # Status
 
-As of 5 Dec 2026, 23:12 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
+As of 5 Dec 2026, 23:38 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
 
 Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freeze the contract, hand-fire a mock sweep and match, then run 10 seed profiles overnight and confirm shared sweeps and a 07:00 finish. The database schema, agent API, and `pg_cron` scheduler from later phases already live in this repo so that test can run for real.
 
@@ -18,7 +18,7 @@ Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freez
 | Agent request logging | Done. [PR #3](https://github.com/kdjadeja21/rolekart/pull/3). |
 | Serverless `postgres.js` settings (`max: 1`, `prepare: false`, `ssl: "require"`) | Done. [PR #4](https://github.com/kdjadeja21/rolekart/pull/4). |
 | Mock-mode hand-fire of fixture sweep and match | Done. Worker callbacks succeeded with `mock: true`. A `POST /status` 422 happened once per run, then a corrected 200. The Worker should send the strict `StatusBody` in [architecture.md](architecture.md). [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) logs 422 issue paths. |
-| Manual trigger SQL and runbook | Review fixes pushed to [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) (two migrations, tests, runbook). Pending merge. Do not apply its migrations until then. |
+| Manual trigger SQL and runbook | Done. Merged in [PR #5](https://github.com/kdjadeja21/rolekart/pull/5). Migrations `phase0_manual_trigger` and `phase0_on_demand_dispatch_reap` applied to `srfnpqxlfiytfksbxcoe` at 23:37 IST. |
 | Owner signs up through Supabase Auth, then seed 10 test profiles | Pending. Needs approval. Do not seed yet. Set `rolekart.seed_email` first. See the runbook. |
 | `RK_MOCK_CONTEXT=0` on Vercel, then a production deploy | Pending. Do this before the overnight window. Mock is still on (`1`). |
 | Overnight window, Sunday 6 Dec 2026 into Monday 7 Dec 2026, 00:00 to 07:00 IST | Pending. Runs only on `run_days`. This is the next Monday window. |

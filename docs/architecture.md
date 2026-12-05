@@ -29,7 +29,7 @@ Times below are local to the profile or segment owner. Phase 0 test profiles use
 
 A Friday morning in IST therefore looks like this: queue around 00:00, sweeps by 01:30, matches finished and visible by 07:00, dispatch work spread between 00:00 and 06:00 so the single in-flight slot can turn over.
 
-Hand-fire and SQL triggers are in [operations.md](operations.md) and the [Phase 0 runbook](phase0-runbook.md). After [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) merges, `rolekart.trigger_run_now` and `rolekart.trigger_sweep_now` can queue a run outside `run_days` and the window. A manual profile run is an `on_demand` run. Dispatch holds it until its mapped sweeps are terminal.
+Hand-fire and SQL triggers are in [operations.md](operations.md) and the [Phase 0 runbook](phase0-runbook.md). `rolekart.trigger_run_now` and `rolekart.trigger_sweep_now` can queue a run outside `run_days` and the window. A manual profile run is an `on_demand` run. Dispatch holds it until its mapped sweeps are terminal.
 
 ## Webhook and callback contract
 
