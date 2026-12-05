@@ -3,11 +3,11 @@
 // RoleKart Worker routine. URLs and secrets come from Supabase Vault (read via SUPABASE_DB_URL),
 // never from SQL text or code. A failed POST puts the run back in the queue (with backoff) until
 // max_dispatch_attempts, then marks it failed / dispatch_failed.
-import postgres from "npm:postgres@3.4.7";
+import postgres from "npm:postgres@3.4.10";
 import { ALL_RUN_SCOPES, signRunToken, signWebhook, timingSafeEqual } from "../_shared/crypto.ts";
 import { isoInZone } from "../_shared/time.ts";
 
-const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2 });
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1, ssl: "require" });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN_GRACE_SEC = 30 * 60;
 

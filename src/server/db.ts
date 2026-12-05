@@ -14,7 +14,9 @@ export interface Db extends Queryable {
  * JSON text and cast in SQL, so the same queries run on postgres.js and PGlite (tests).
  */
 export function postgresDb(url: string): Db {
-  const sql = postgres(url, { prepare: false, max: 3, idle_timeout: 20 });
+  // Transaction-mode pooler (Vercel): max 1, no prepared statements, SSL required.
+  // https://supabase.com/docs/guides/database/connecting-to-postgres
+  const sql = postgres(url, { prepare: false, max: 1, idle_timeout: 20, ssl: "require" });
   const wrap = (s: postgres.Sql | postgres.TransactionSql): Queryable => ({
     query: async <T extends Row>(text: string, params: unknown[] = []) =>
       (await s.unsafe(text, params as never[])) as unknown as T[],
