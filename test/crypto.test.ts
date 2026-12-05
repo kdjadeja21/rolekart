@@ -27,7 +27,8 @@ describe("run tokens and webhook signing", () => {
 
   it("webhook signature is HMAC-SHA256 over `${timestamp}.${body}` (matches node:crypto)", async () => {
     const expected = createHmac("sha256", "whsec").update("1700000000.{\"a\":1}").digest("hex");
-    expect(await signWebhook("whsec", "1700000000", '{"a":1}')).toBe(`sha256=${expected}`);
+    expect(await signWebhook("whsec", "1700000000", '{"a":1}')).toBe(`t=1700000000,v1=${expected}`);
+    expect(await signWebhook("whsec", "1700000000", '{"a":1}')).toMatch(/^t=\d+,v1=[0-9a-f]{64}$/);
     expect(await hmacSha256Hex("k", "d")).toBe(createHmac("sha256", "k").update("d").digest("hex"));
     expect(timingSafeEqual("abc", "abc")).toBe(true);
     expect(timingSafeEqual("abc", "abd")).toBe(false);

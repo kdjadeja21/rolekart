@@ -136,11 +136,12 @@ describe("Phase 0 overnight run: 10 profiles, Monday", () => {
   });
 
   it("dispatches sweeps first, then spreads match dispatch across the 00:00-06:00 window", async () => {
-    const first = dispatchLog[0]!;
-    const types = await db.query<{ run_type: string }>(
-      "select run_type from public.runs where id = any(array(select jsonb_array_elements_text($1::jsonb)::uuid))",
-      [JSON.stringify(first.ids)]);
-    expect(types.filter((t) => t.run_type === "sweep")).toHaveLength(3);
+    expect((await db.one<{ v: string }>("select value::text as v from rolekart.config where key = 'in_flight_cap'")).v).toBe("1");
+    // Phase 0 runs with in_flight_cap = 1: exactly one run per dispatch, and the 3 sweeps go first.
+    expect(dispatchLog.every((d) => d.ids.length === 1)).toBe(true);
+    const order = await db.query<{ run_type: string }>(
+      "select run_type from public.runs order by dispatched_at, case run_type when 'sweep' then 0 else 1 end limit 3");
+    expect(order.map((o) => o.run_type)).toEqual(["sweep", "sweep", "sweep"]);
     const matchTimes = await db.query<{ at: string }>(
       `select distinct to_char(dispatched_at at time zone 'Asia/Kolkata', 'HH24:MI') as at
          from public.runs where run_type = 'match' and search_mode = 'segment' order by 1`);
@@ -263,6 +264,8 @@ describe("reaper, dispatch retries and housekeeping", () => {
     await seedPhase0(db);
     await setVault(db);
     const FRI = "2026-12-11";
+    // Reaper logic is independent of the cap; use 4 here so all four sweeps are in flight at once.
+    await db.query("update rolekart.config set value = '4' where key = 'in_flight_cap'");
     await tick(db, ist(FRI, "00:00"));
     expect(await dispatch(db, ist(FRI, "00:00"))).toHaveLength(4);
     const reap1 = (await db.one<{ r: any }>("select rolekart.reap_stuck_runs($1::timestamptz) as r",

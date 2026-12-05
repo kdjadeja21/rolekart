@@ -55,7 +55,6 @@ const body = JSON.stringify({
 const ts = String(nowSec);
 const headers: Record<string, string> = {
   "content-type": "application/json",
-  "x-rk-timestamp": ts,
   "x-rk-signature": await signWebhook(webhookSecret, ts, body),
 };
 const bearer = env("RK_WEBHOOK_BEARER", false);

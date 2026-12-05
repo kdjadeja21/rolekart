@@ -86,7 +86,6 @@ Deno.serve(async (req) => {
     const ts = String(nowSec);
     const headers: Record<string, string> = {
       "content-type": "application/json",
-      "x-rk-timestamp": ts,
       "x-rk-signature": await signWebhook(webhookSecret, ts, payload),
     };
     if (webhookBearer) headers.authorization = `Bearer ${webhookBearer}`;

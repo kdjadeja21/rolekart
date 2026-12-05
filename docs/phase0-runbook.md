@@ -27,9 +27,8 @@ profiles in the same segment share one sweep and every match run finishes before
 
 `POST <routine webhook URL>` with body
 `{run_id, profile_id, segment_id, run_type, callback_url, run_token, expires_at}` and headers
-`X-RK-Timestamp: <unix seconds>`, `X-RK-Signature: sha256=<hex HMAC-SHA256(webhook_secret, "<ts>.<raw body>")>`,
-plus `Authorization: Bearer <rolekart_webhook_bearer>` if that Vault secret is set (routine header format
-is open question 1). The Worker then calls, on `callback_url`:
+`X-RK-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(webhook_secret, "<t>.<raw body>")>`
+(confirmed by the Worker; no bearer is needed, so `rolekart_webhook_bearer` stays unset). The Worker then calls, on `callback_url`:
 
 - `GET  {callback_url}/context`
 - `POST {callback_url}/status`  `{"state":"running"}` (also the heartbeat), then `succeeded` / `failed` with `usage`
@@ -47,8 +46,13 @@ Every call: `Authorization: Bearer <run_token>`, `X-RK-Timestamp: <unix seconds>
 - API: https://srfnpqxlfiytfksbxcoe.supabase.co
 - dispatch-runs (deployed, `verify_jwt = false`): https://srfnpqxlfiytfksbxcoe.supabase.co/functions/v1/dispatch-runs
 
-Migrations `phase0_core_schema`, `phase0_scheduling_functions`, `phase0_cron_jobs`, and
-`phase0_advisor_fixes` are applied. pg_cron, pg_net, and Vault are enabled. The five cron jobs
+- Vercel project: `rolekart` (team kdjadeja209, Hobby), region `bom1`, deployment protection off
+- Public API: https://rolekart.vercel.app (production, built from `main`; callback URLs are `https://rolekart.vercel.app/agent/runs/<run_id>`)
+- Vercel env var names: `RK_RUN_TOKEN_SECRET`, `RK_MOCK_CONTEXT` (=1 for the hand-fired spike). `DATABASE_URL` is still to be set.
+- Vault secret names set: `rolekart_dispatch_fn_url`, `rolekart_dispatch_fn_auth`, `rolekart_run_token_secret`, `rolekart_webhook_url`, `rolekart_webhook_secret`, `rolekart_api_base_url`. `rolekart_webhook_bearer` is intentionally unset.
+
+Migrations `phase0_core_schema`, `phase0_scheduling_functions`, `phase0_cron_jobs`, `phase0_advisor_fixes`, and
+`phase0_in_flight_cap_1` are applied. pg_cron, pg_net, and Vault are enabled. The five cron jobs
 are registered. Vault is empty on purpose until the Worker secrets are known; without
 `rolekart_dispatch_fn_url` and `rolekart_dispatch_fn_auth`, `dispatch_queued_runs()` logs a
 warning and posts nothing.
@@ -82,6 +86,6 @@ warning and posts nothing.
 
 ## Tunables (`rolekart.config`)
 
-`in_flight_cap` 4 (set to the routine's parallel limit), `dispatch_window_end` 06:00, `sweep_deadline` 01:30,
+`in_flight_cap` 1 (Phase 0: the Worker runs one job at a time), `dispatch_window_end` 06:00, `sweep_deadline` 01:30,
 `reap_dispatch_minutes` 15 (N1), `reap_heartbeat_minutes` 30 (N2), `max_dispatch_attempts` 3,
 `contact_refresh_days` 30, `max_roles` 5, `max_trending` 2, `min_match_pct` 50.
