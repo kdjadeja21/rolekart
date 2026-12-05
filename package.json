@@ -24,7 +24,7 @@
   "homepage": "https://github.com/kdjadeja21/rolekart#readme",
   "dependencies": {
     "next": "16.5.0",
-    "postgres": "3.4.7",
+    "postgres": "3.4.10",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "zod": "4.6.7"
