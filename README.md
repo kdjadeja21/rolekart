@@ -1,24 +1,62 @@
 # RoleKart
 
-Your personal job scout. Tell it what you want (full-time, internship, contract, freelance), where (any cities or remote), and share a portfolio, GitHub, LinkedIn or resume. Three nights a week it finds fresh openings with live-checked apply links, a skill-match score, trending roles with the gap to close, and the company's LinkedIn and X plus the right people to contact.
+RoleKart is a personal job scout. You tell it what you want (full-time, internship, contract, or freelance), where (cities or remote), and share a portfolio, GitHub, LinkedIn, or resume. Three nights a week it finds fresh openings with live-checked apply links, a skill-match score, trending roles and the gap to close, company LinkedIn and X, and people to contact.
 
-## Stack
-- **Supabase**: Postgres, Auth, Storage, `pg_cron` + `pg_net` for all scheduling, Edge Functions
-- **Vercel**: API route handlers and dashboard (Next.js, TypeScript)
-- **Grok Bot worker**: triggered by webhook, reads profile context from the API, posts results back
+This repository is the RoleKart backend: the database, the scheduler, and the API the Worker calls. The RoleKart Worker is a separate bot. It does not sit in this repo.
 
-## Docs
-- [Backend design](docs/backend-design.md)
-- [Phase 0 runbook](docs/phase0-runbook.md)
+## How the pieces fit
 
-## Develop
+- **Supabase** (`ap-south-1`, project `rolekart`) holds Postgres, Auth, Storage, Vault, and the `dispatch-runs` Edge Function. All scheduling uses `pg_cron` and `pg_net`. There is no Vercel Cron job. `pg_cron` ticks and dispatches queued runs. `pg_net` invokes `dispatch-runs`, which signs a webhook and POSTs it to the Worker.
+- **Vercel** (Hobby, region `bom1`) hosts the Next.js agent API at https://rolekart.vercel.app. Production deploys automatically from `main` once git is linked. The dashboard is not built yet. `app/page.tsx` is a placeholder until Phase 2.
+- **RoleKart Worker** is a stateless webhook bot. It receives a signed run payload, reads context from the API, and posts status and results back. It never talks to the database directly.
+
+The backend is the source of truth. [docs/backend-design.md](docs/backend-design.md) is the contract.
+
+## Repo layout
+
+- `app/agent/runs/[id]/`: Next.js route handlers for `context`, `status`, and `results`
+- `src/server/`: agent logic, bot auth, Postgres client, mock mode
+- `src/contract/`: frozen result schema v1.1 and context shapes
+- `supabase/migrations/`: schema, scheduling functions, cron jobs, `in_flight_cap`
+- `supabase/functions/dispatch-runs/`: signs and POSTs the Worker webhook
+- `supabase/seed/`: Phase 0 test profiles (run only after approval)
+- `scripts/fire-fixture.ts`: hand-fire a fixture sweep or match
+- `test/`: contract tests, auth tests, and a simulated overnight run on PGlite
+- `docs/`: design, architecture, decisions, status, operations, and the Phase 0 runbook
+
+## Quick start
+
+You need Node.js 22.18 or newer. Tests use PGlite. They do not need a live Supabase project.
+
 ```bash
 npm ci
-npm run typecheck     # tsc
-npm test              # vitest: contract, auth, and a simulated overnight run on PGlite (Postgres 17)
-npm run check:edge    # deno check of the dispatch-runs Edge Function
-npm run build         # next build
+cp .env.example .env.local   # fill names from the example; never commit values
+npm run dev                  # Next.js on http://localhost:3000
+npm test                     # vitest: contract, auth, simulated overnight run
+npm run typecheck            # tsc --noEmit
+npm run check:edge           # deno check of dispatch-runs
+npm run build                # next build
 ```
 
-## Status
-Phase 0 (overnight webhook test with 10 profiles) is built and tested locally; see the runbook for what is needed to run it live.
+Hand-fire a mock webhook (API must run with `RK_MOCK_CONTEXT=1`):
+
+```bash
+npm run fire-fixture -- sweep --send
+npm run fire-fixture -- match --send
+```
+
+Env var names are in `.env.example` and [docs/operations.md](docs/operations.md). Do not put secrets in the repo.
+
+## Docs
+
+- [Architecture](docs/architecture.md): components, overnight flow, security
+- [Backend design](docs/backend-design.md): source of truth for the contract
+- [Decisions](docs/decisions.md): dated log of why things are this way
+- [Status](docs/status.md): Phase 0 checklist and what is deferred
+- [Operations](docs/operations.md): environments, deploys, triggers, troubleshooting
+- [Phase 0 runbook](docs/phase0-runbook.md): step-by-step overnight test
+- [Changelog](CHANGELOG.md)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Every PR should update `docs/status.md`, `docs/decisions.md`, and `CHANGELOG.md` when the change is relevant.

@@ -1,0 +1,51 @@
+# Decisions
+
+Dated log of lasting choices. Times are IST (`Asia/Calcutta`). The contract itself is in [backend-design.md](backend-design.md).
+
+## 5 Dec 2026: Product rules for the MVP
+
+These were decided in the product profile before Phase 0 was built, and are also recorded in the design changelog.
+
+- **No email in the MVP.** Results are stored in the database and read later through the API and dashboard. The Worker never sends email. A Monday recap through a provider such as Resend is a future phase.
+- **Three scheduled match runs per profile per week, Monday, Wednesday, and Friday.** Stored as `run_days` (ISO weekdays, default `{1,3,5}`). Daily weekday runs can be a later paid upgrade.
+- **Queue around midnight local, dispatch staggered from 00:00 to 06:00, results ready by 07:00.** Sweeps aim to finish by 01:30 (`sweep_deadline`). Matches must be stored before `results_ready_by` (default 07:00), which is when they become visible.
+- **One shared sweep per segment, then a per-profile match.** A segment is the normalized role type, location or remote, and broad stack family. Match runs score already-fetched jobs and do not search again. A profile with no segment, or a failed sweep, falls back to a per-profile search.
+- **Usage is tracked per run** (`tool_calls`, `pages_fetched`, `usage_units`, `cost_estimate`) and rolled up weekly by profile and by segment. No prices are assumed.
+- **Contacts refresh after 30 days.** Fresher contacts are reused. Stale or left contacts are hidden from the user. The interval is `contact_refresh_days` in `rolekart.config`.
+- **Profiles are deduped by a server-computed `identity_key`**, unique on `(user_id, identity_key)`. The key is `person_email` if set, otherwise a normalized LinkedIn, GitHub, or portfolio URL. The client cannot set it. `POST /profiles` returns 409 when the key already exists. An `Idempotency-Key` header makes a retried create a no-op. The unique constraint is in the Phase 0 schema. The user-facing profile HTTP API is not built yet.
+
+## 5 Dec 2026: Scheduling runs in Supabase, not on Vercel
+
+The Vercel Hobby plan allows only one cron job. All scheduling therefore runs in Supabase with `pg_cron`, and outbound HTTP uses `pg_net` to the `dispatch-runs` Edge Function. Vercel hosts only the API route handlers and, later, the dashboard. The future Monday email job will also be `pg_cron` plus an Edge Function.
+
+## 5 Dec 2026: Supabase in Mumbai, Vercel in `bom1`
+
+A first Supabase project was created in Tokyo. A Supabase project's region cannot be changed, so the empty Tokyo project was deleted and a new free project `rolekart` (ref `srfnpqxlfiytfksbxcoe`) was created in `ap-south-1` (Mumbai), closer to the owner. The Vercel project `rolekart` is pinned to `bom1` in `vercel.json`.
+
+## 5 Dec 2026: `in_flight_cap = 1` for Phase 0
+
+The Worker asked to run one job at a time. `rolekart.config` `in_flight_cap` is 1, applied in migration `20261205120400_phase0_in_flight_cap_1.sql` and shipped with [PR #2](https://github.com/kdjadeja21/rolekart/pull/2). Raise it only when the Worker can take more.
+
+## 5 Dec 2026: Webhook signature format (`t=...,v1=...`)
+
+The Worker confirmed the signature header is `X-RK-Signature: t=<unix seconds>,v1=<hex>`, where `v1` is HMAC-SHA256 of the webhook secret over `"<t>.<raw body>"`. [PR #2](https://github.com/kdjadeja21/rolekart/pull/2) implemented that format. No webhook bearer is sent. Vault name `rolekart_webhook_bearer` stays unset.
+
+## 5 Dec 2026: Agent request logging
+
+Successful Worker callbacks did not appear in Vercel Hobby runtime logs. [PR #3](https://github.com/kdjadeja21/rolekart/pull/3) logs one JSON line per agent request (`msg: agent_request`, `route`, `run_id`, `mock`, `status`, `ms`). No headers, tokens, or bodies. [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) (open) adds Zod issue `path`, `code`, and `message` on HTTP 422 so a status schema mismatch is diagnosable next time.
+
+## 5 Dec 2026: Serverless Postgres client settings
+
+Vercel talks to Supabase through the transaction pooler (port 6543, user `postgres.<project-ref>`). The official serverless `postgres.js` settings are `{ max: 1, prepare: false, ssl: "require" }`. Copy the pooler host from the Connect dialog. Do not invent `aws-0` from the region. [PR #4](https://github.com/kdjadeja21/rolekart/pull/4) set this on the API client and on `dispatch-runs`, and bumped `postgres` from 3.4.7 to 3.4.10.
+
+## 5 Dec 2026: Unknown generated database password
+
+The Mumbai project was created through the Vercel Supabase connector, which set a generated database password that was never shown to the owner. Pooler connections failed with `28P01` (invalid password) until the owner reset the password in the Supabase dashboard and updated `DATABASE_URL` everywhere. After the reset, a `GET` of a non-fixture run id on production returned `404 run_not_found`, which means the API reached Postgres.
+
+## 5 Dec 2026: Service-only tables keep RLS and no policies
+
+`public.agent_nonces`, `rolekart.config`, and `rolekart.run_batches` have row level security enabled and no policies. Authenticated and anonymous roles cannot read or write them. The service role used by the API bypasses RLS. Advisors report this as INFO. It is intentional, not an oversight.
+
+## 5 Dec 2026: Manual triggers (PR #5, open)
+
+There was no supported way to queue a run outside `run_days` and the overnight window. [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) adds `rolekart.trigger_sweep_now(segment_id)` and `rolekart.trigger_run_now(profile_id)`, plus runbook steps. Manual and `on_demand` runs use the 120-minute on-demand deadline so a mid-day fire is not reaped against 01:30 or 07:00. Dispatch stays a separate `select rolekart.dispatch_queued_runs()` and still respects `in_flight_cap`. Do not apply that migration until the PR is merged.

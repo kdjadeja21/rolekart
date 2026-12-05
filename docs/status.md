@@ -1,0 +1,37 @@
+# Status
+
+As of 5 Dec 2026, 23:12 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
+
+Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freeze the contract, hand-fire a mock sweep and match, then run 10 seed profiles overnight and confirm shared sweeps and a 07:00 finish. The database schema, agent API, and `pg_cron` scheduler from later phases already live in this repo so that test can run for real.
+
+## Phase 0 checklist
+
+| Item | State |
+| --- | --- |
+| v1.1 result schema and context shapes frozen | Done. `src/contract/`, tests in `test/contract.test.ts`. |
+| Supabase project `rolekart` in `ap-south-1` | Done. Ref `srfnpqxlfiytfksbxcoe`. Tokyo project deleted (region cannot change). |
+| Phase 0 migrations applied (schema, scheduling, cron, advisor fix, `in_flight_cap=1`) | Done. |
+| `dispatch-runs` Edge Function deployed, `verify_jwt=false` | Done. Version 4, ACTIVE, as of 23:07 IST. Redeploy when the function changes. |
+| Vault secret names set (values never in git) | Done. `rolekart_webhook_bearer` left unset on purpose. |
+| Vercel project `rolekart`, region `bom1`, public, git-linked to this repo | Done. Production auto-deploys from `main`. |
+| `DATABASE_URL` on Vercel (transaction pooler) reaches Postgres | Done. After the owner reset the unknown generated password, a non-fixture `GET /context` returned `404 run_not_found` (23:06 IST). |
+| Agent request logging | Done. [PR #3](https://github.com/kdjadeja21/rolekart/pull/3). |
+| Serverless `postgres.js` settings (`max: 1`, `prepare: false`, `ssl: "require"`) | Done. [PR #4](https://github.com/kdjadeja21/rolekart/pull/4). |
+| Mock-mode hand-fire of fixture sweep and match | Done. Worker callbacks succeeded with `mock: true`. A `POST /status` 422 happened once per run, then a corrected 200. The Worker should send the strict `StatusBody` in [architecture.md](architecture.md). [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) logs 422 issue paths. |
+| Manual trigger SQL and runbook | Pending merge of [PR #5](https://github.com/kdjadeja21/rolekart/pull/5). Do not apply its migration until then. |
+| Owner signs up through Supabase Auth, then seed 10 test profiles | Pending. Needs approval. Do not seed yet. Set `rolekart.seed_email` first. See the runbook. |
+| `RK_MOCK_CONTEXT=0` on Vercel, then a production deploy | Pending. Do this before the overnight window. Mock is still on (`1`). |
+| Overnight window, Sunday 6 Dec 2026 into Monday 7 Dec 2026, 00:00 to 07:00 IST | Pending. Runs only on `run_days`. This is the next Monday window. |
+| At 07:00 IST on 7 Dec 2026, `select rolekart.phase0_report('2026-12-07');` | Pending. Pass means `checks` shows `one_sweep_per_segment: true`, `shared_segments: 3`, `profiles_due: 10`, `matches_succeeded: 10`, `all_matches_before_ready_by: true`. |
+
+## Deferred
+
+These are not Phase 0 work. They come from later sections of the design, or were explicitly left alone.
+
+- **Email.** Monday recap, `recipient_email`, `deliveries` table, Resend, `send-weekly-email` Edge Function. Specified under "Future: email delivery" in the design.
+- **Dashboard and user profile API.** Phase 2 in the design: a minimal dashboard with NEW tags and active contacts, plus `POST /profiles` (409 and Idempotency-Key), `PATCH`, and `POST /runs`. `app/page.tsx` currently says the dashboard arrives in Phase 2.
+- **Phase 2 live test** with Adityasinh's profile and two more, including a shared-segment case and a `fallback_search` case, after the owner confirms the portfolio URL.
+- **Daily weekday runs** as a paid upgrade.
+- **`postgres.js` 4.x.** The API stays on 3.4.10, which matches current Supabase serverless docs.
+- **Advisor INFO on unused indexes** in an empty database. Leave them. They are for the seeded overnight run.
+- **Raising `in_flight_cap`** above 1, until the Worker can take more than one job at a time.

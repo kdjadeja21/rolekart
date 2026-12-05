@@ -1,0 +1,122 @@
+# Operations
+
+How to deploy, trigger, and debug RoleKart. Step-by-step Phase 0 work, including seed and the 07:00 check, stays in the [Phase 0 runbook](phase0-runbook.md). Do not copy secrets into tickets, docs, or git. This page uses names only.
+
+## Environments
+
+**Supabase**
+
+- Project name: `rolekart`
+- Ref: `srfnpqxlfiytfksbxcoe`
+- Region: `ap-south-1` (Mumbai)
+- Dashboard: https://supabase.com/dashboard/project/srfnpqxlfiytfksbxcoe
+- API: https://srfnpqxlfiytfksbxcoe.supabase.co
+- Edge Function: https://srfnpqxlfiytfksbxcoe.supabase.co/functions/v1/dispatch-runs (`verify_jwt = false`)
+
+**Vercel**
+
+- Project name: `rolekart`, team slug `kdjadeja209`, Hobby
+- Region: `bom1` (pinned in `vercel.json`)
+- Production: https://rolekart.vercel.app, built from `main`
+- Callback base: `https://rolekart.vercel.app/agent/runs/<run_id>`
+- Deployment protection: off, so the Worker can reach the API
+
+**GitHub:** https://github.com/kdjadeja21/rolekart, default branch `main`.
+
+## Env var names and Vault secret names
+
+Vercel project env, Production and Preview, never prefixed with `NEXT_PUBLIC_`:
+
+| Name | Role |
+| --- | --- |
+| `DATABASE_URL` | Transaction pooler URI (user `postgres.srfnpqxlfiytfksbxcoe`, port 6543). Copy the host from the Connect dialog. Do not invent `aws-0` from the region. Percent-encode reserved characters in the password. Optional query `sslmode=require`. Not the direct `db.*.supabase.co` URL. |
+| `RK_RUN_TOKEN_SECRET` | Same value as Vault `rolekart_run_token_secret`. Verifies bot run tokens. |
+| `RK_MOCK_CONTEXT` | `1` serves fixture context for the two fixture run ids and skips the database. `0` is live mode. Still `1` until the overnight run. |
+
+Local only, for `scripts/fire-fixture.ts` (see `.env.example`):
+
+| Name | Role |
+| --- | --- |
+| `RK_API_BASE_URL` | API origin, for example `https://rolekart.vercel.app` or `http://localhost:3000` |
+| `RK_RUN_TOKEN_SECRET` | Must match the API |
+| `RK_WEBHOOK_URL` | Worker routine webhook URL, required with `--send` |
+| `RK_WEBHOOK_SECRET` | Same value as Vault `rolekart_webhook_secret` |
+| `RK_WEBHOOK_BEARER` | Optional. Leave empty in Phase 0. |
+
+Vault secret names in the Supabase project:
+
+| Name | Role |
+| --- | --- |
+| `rolekart_dispatch_fn_url` | URL of `dispatch-runs` |
+| `rolekart_dispatch_fn_auth` | Bearer that `dispatch_queued_runs` sends to the function |
+| `rolekart_run_token_secret` | Signs and verifies run tokens |
+| `rolekart_webhook_url` | Worker webhook URL |
+| `rolekart_webhook_secret` | Signs `X-RK-Signature` |
+| `rolekart_api_base_url` | Public API origin used in `callback_url` |
+| `rolekart_webhook_bearer` | Intentionally unset in Phase 0 |
+
+## Deploy flow
+
+Production on Vercel deploys itself when `main` moves. The project is git-linked. Do not create a second Vercel project to "reconnect" git.
+
+1. Merge the pull request to `main`.
+2. Wait for the production deployment at https://rolekart.vercel.app to reach Ready. Confirm it is the merge SHA and `source: git`.
+3. If `supabase/functions/dispatch-runs/` changed, deploy the Edge Function separately. `verify_jwt = false` is already in `supabase/config.toml`.
+
+```bash
+supabase functions deploy dispatch-runs --project-ref srfnpqxlfiytfksbxcoe
+```
+
+Confirm the new version is ACTIVE and `verify_jwt` is false in the dashboard.
+
+4. If the PR added a SQL migration, apply that file to the live project only after the merge. Use the Supabase SQL editor, or the CLI once the project is linked. Do not apply an unmerged migration.
+
+`RK_MOCK_CONTEXT` and other Vercel env changes take effect on the next deployment. A running Hobby deployment does not pick them up on its own.
+
+## Manual triggers
+
+**Fixture webhooks (mock, no database).** The API must have `RK_MOCK_CONTEXT=1`. Details and expected callbacks are in the [runbook](phase0-runbook.md).
+
+```bash
+npm run fire-fixture -- sweep --send
+npm run fire-fixture -- match --send
+```
+
+**SQL editor, already on `main`.** These functions ignore nothing about `run_days`. `tick_queue_runs()` is a no-op outside a run morning. `dispatch_queued_runs()` can still claim already-queued rows after the window (it uses one tick in that case) and still respects `in_flight_cap` (1).
+
+```sql
+select rolekart.tick_queue_runs();
+select rolekart.dispatch_queued_runs();
+```
+
+**SQL editor, after [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) is merged and its migration is applied.** These queue a sweep or a profile `on_demand` run immediately, ignoring `run_days` and the overnight window. Then dispatch by hand.
+
+```sql
+select rolekart.trigger_run_now('<profile_uuid>');
+select rolekart.trigger_sweep_now('<segment_uuid>');
+select rolekart.dispatch_queued_runs();
+```
+
+## How to check results
+
+After the Monday window, in the SQL editor:
+
+```sql
+select rolekart.phase0_report('2026-12-07');
+```
+
+Pass means `checks` equals `one_sweep_per_segment: true`, `shared_segments: 3`, `profiles_due: 10`, `matches_succeeded: 10`, `all_matches_before_ready_by: true`. Weekly usage is in `public.usage_by_segment_week` and `public.usage_by_profile_week`. The exact pass criteria are also in the [runbook](phase0-runbook.md).
+
+For a live API check of the database path, `GET /agent/runs/<non-fixture-uuid>/context` with a valid run token should return `404 {"error":"run_not_found"}` when Postgres is reachable and the run does not exist. A fixture id in mock mode returns the fixture instead.
+
+## Troubleshooting
+
+**`28P01` (invalid password).** The transaction pooler rejected `DATABASE_URL`. Copy the URI again from the Connect dialog after any password reset. Confirm the Vercel env value was updated (check `updatedAt`) and that the running production deploy is newer than that change. The first Mumbai password was generated by the connector and was never shown to the owner. See [decisions.md](decisions.md). A short delay after a reset can still show the old error while the pooler catches up. Wait a few minutes and retry before rotating again.
+
+**`POST /status` returns 422.** The body failed `StatusBody` (or another rule). The accepted shapes are in [architecture.md](architecture.md). The bot may fix and resend. Until [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) is on production, Hobby logs only show the status code, not the Zod issue path. After that deploy, the `agent_request` line for a 422 includes `issues` with `path`, `code`, and `message`. Still no request body.
+
+**Missing runtime logs.** Before [PR #3](https://github.com/kdjadeja21/rolekart/pull/3), successful mock callbacks left an empty log. Current production logs one JSON line per agent request. Hobby log retention is short. If you need a 422 path, reproduce after PR #5 is deployed rather than hunting an old line.
+
+**`dispatch_queued_runs()` posts nothing.** Check that the Vault names `rolekart_dispatch_fn_url` and `rolekart_dispatch_fn_auth` exist. Without them the function logs a warning and skips the HTTP call.
+
+**Pooler host `aws-0-...` and "tenant not found".** That index was guessed from the region. Use the host from Connect. For this project it has been `aws-1-ap-south-1.pooler.supabase.com`.
