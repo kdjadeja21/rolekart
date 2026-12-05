@@ -16,6 +16,8 @@ profiles in the same segment share one sweep and every match run finishes before
 | Bot auth: run-scoped HS256 token, `X-RK-Timestamp` window, `X-RK-Nonce` replay check | `src/server/auth.ts`, `supabase/functions/_shared/crypto.ts` |
 | Schema, RLS, identity_key + segment triggers, usage views | `supabase/migrations/20261205120000_phase0_core_schema.sql` |
 | tick / dispatch / reap / cleanup / contact-refresh + `rolekart.phase0_report()` | `supabase/migrations/20261205120100_phase0_scheduling_functions.sql` |
+| Manual trigger functions (`trigger_run_now`, `trigger_sweep_now`) | `supabase/migrations/20261205230700_phase0_manual_trigger.sql` |
+| on_demand dispatch gate and reaper deadlines | `supabase/migrations/20261205231500_phase0_on_demand_dispatch_reap.sql` |
 | pg_cron registrations (pg_cron + pg_net only; no Vercel Cron) | `supabase/migrations/20261205120200_phase0_cron_jobs.sql` |
 | Advisor fix: index on `matches.job_id` | `supabase/migrations/20261205120300_phase0_advisor_fixes.sql` |
 | dispatch-runs Edge Function (Vault secrets, signs + POSTs the webhook) | `supabase/functions/dispatch-runs/index.ts` |
@@ -92,3 +94,81 @@ are registered. The Vault secrets above are set. If `rolekart_dispatch_fn_url` o
 `in_flight_cap` 1 (Phase 0: the Worker runs one job at a time), `dispatch_window_end` 06:00, `sweep_deadline` 01:30,
 `reap_dispatch_minutes` 15 (N1), `reap_heartbeat_minutes` 30 (N2), `max_dispatch_attempts` 3,
 `contact_refresh_days` 30, `max_roles` 5, `max_trending` 2, `min_match_pct` 50.
+
+## Manual triggers (SQL editor)
+
+Apply `20261205230700_phase0_manual_trigger.sql` and then `20261205231500_phase0_on_demand_dispatch_reap.sql`
+only after the PR that adds them is merged.
+
+These functions queue work now. They ignore `run_days` and the overnight window. They do not bypass
+`in_flight_cap` (1 in Phase 0). Manual sweeps and `on_demand` runs get `on_demand_deadline_minutes` (120)
+after dispatch, so the reaper does not apply the 01:30 / 07:00 morning deadlines to them.
+
+```sql
+-- Queue a profile run now. Needs an active profile. Also queues any missing same-day segment sweeps.
+select rolekart.trigger_run_now('<profile_uuid>');
+
+-- Queue only one segment sweep for the segment-local date.
+select rolekart.trigger_sweep_now('<segment_uuid>');
+
+-- Claim queued runs and POST them to dispatch-runs. Respects in_flight_cap.
+select rolekart.dispatch_queued_runs();
+
+-- Reap stuck runs by hand (normally every 5 minutes).
+select rolekart.reap_stuck_runs();
+
+-- The scheduled tick queues nothing outside run_days and the early window. Safe to run any time.
+select rolekart.tick_queue_runs();
+```
+
+`trigger_run_now` returns `run_id`, `status`, `run_date`, `search_mode`, `waiting_on_sweeps`, and the
+`sweeps` it touched. `status` is `queued` for a new run or `existing_active` when an unfinished
+`on_demand` run for that profile and date already exists.
+
+`trigger_sweep_now` returns `sweep_id` and one `status`. There is one sweep per segment per local date, so
+an existing sweep is never duplicated.
+
+| `status` | Meaning | What to do |
+| --- | --- | --- |
+| `queued` | A new manual sweep is queued. | Dispatch. |
+| `requeued` | A cron sweep was still queued but past 01:30. It is now manual with a fresh 120-minute budget. | Dispatch. |
+| `existing_active` | A sweep is already queued in time, dispatched, or running. Nothing changed. | Wait. |
+| `already_succeeded` | Today's sweep finished. Matches reuse its jobs. | Nothing, or run the profile. |
+| `already_failed` | Today's sweep failed or timed out. It is not retried. | Profiles fall back to their own search. |
+
+### Dispatch order with `in_flight_cap` = 1
+
+With cap 1, a manual profile run takes two dispatches:
+
+1. `select rolekart.dispatch_queued_runs();` sends the sweep. It takes the only slot.
+2. Wait until the sweep is `succeeded` (check `public.runs`).
+3. `select rolekart.dispatch_queued_runs();` again sends the `on_demand` match. The 15-minute cron dispatch
+   does the same within 15 minutes if you do nothing.
+
+`dispatch_queued_runs()` never sends an `on_demand` run while a mapped same-day sweep is queued,
+dispatched, or running, even if the cap has room. If a mapped sweep fails or times out, the queued run
+switches to `fallback_search` and dispatches on its own.
+
+### Hand-fire fixture webhooks (mock spike, no DB)
+
+Requires `RK_MOCK_CONTEXT=1` on the API, plus `RK_API_BASE_URL=https://rolekart.vercel.app`,
+`RK_RUN_TOKEN_SECRET`, `RK_WEBHOOK_SECRET`, and `RK_WEBHOOK_URL`.
+
+```bash
+npm run fire-fixture -- sweep --send
+npm run fire-fixture -- match --send
+```
+
+The Worker should call `POST /agent/runs/{id}/status` with one of:
+
+```json
+{ "state": "running" }
+{ "state": "succeeded", "stats": { "found": 41, "kept": 7 },
+  "usage": { "tool_calls": 28, "pages_fetched": 40, "usage_units": 120000, "cost_estimate": null } }
+{ "state": "failed", "error_code": "sources_unreachable", "error_message": "...", "usage": { } }
+```
+
+`state` is required (not `status`). `running` must have no other fields. `usage` may only contain
+`tool_calls`, `pages_fetched`, `usage_units`, `cost_estimate`. Extra keys are rejected with HTTP 422
+`schema_violation`; the bot may fix and resend (the 22:47 / 22:49 IST fixture runs did this once
+each, then succeeded). Runtime logs now include the Zod issue `path` / `code` / `message` on 422s.

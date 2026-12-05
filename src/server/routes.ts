@@ -10,8 +10,20 @@ const NONCE_WINDOW_SECONDS = 300;
 
 const respond = (r: ApiResult) => Response.json(r.body, { status: r.status });
 
+/** Zod issue paths/codes from a 422 body, for logs. No request payloads. */
+export async function schemaIssues(res: Response): Promise<unknown[] | undefined> {
+  try {
+    const body = await res.clone().json() as { error?: string; issues?: { path?: unknown; code?: string; message?: string }[] };
+    if (body.error && body.error !== "schema_violation") return [{ error: body.error }];
+    if (!Array.isArray(body.issues)) return undefined;
+    return body.issues.slice(0, 8).map((i) => ({ path: i.path, code: i.code, message: i.message }));
+  } catch {
+    return undefined;
+  }
+}
+
 /** One JSON line per agent request, for Vercel runtime logs. No headers, tokens, or bodies. */
-async function logged(route: "context" | "status" | "results", runId: string, fn: () => Promise<Response>): Promise<Response> {
+export async function logged(route: "context" | "status" | "results", runId: string, fn: () => Promise<Response>): Promise<Response> {
   const t0 = Date.now();
   const base = {
     msg: "agent_request",
@@ -21,7 +33,12 @@ async function logged(route: "context" | "status" | "results", runId: string, fn
   };
   try {
     const res = await fn();
-    console.log(JSON.stringify({ ...base, status: res.status, ms: Date.now() - t0 }));
+    const line: Record<string, unknown> = { ...base, status: res.status, ms: Date.now() - t0 };
+    if (res.status === 422) {
+      const issues = await schemaIssues(res);
+      if (issues) line.issues = issues;
+    }
+    console.log(JSON.stringify(line));
     return res;
   } catch (err) {
     console.log(JSON.stringify({
