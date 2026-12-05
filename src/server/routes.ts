@@ -11,7 +11,7 @@ const NONCE_WINDOW_SECONDS = 300;
 const respond = (r: ApiResult) => Response.json(r.body, { status: r.status });
 
 /** Zod issue paths/codes from a 422 body, for logs. No request payloads. */
-async function schemaIssues(res: Response): Promise<unknown[] | undefined> {
+export async function schemaIssues(res: Response): Promise<unknown[] | undefined> {
   try {
     const body = await res.clone().json() as { error?: string; issues?: { path?: unknown; code?: string; message?: string }[] };
     if (body.error && body.error !== "schema_violation") return [{ error: body.error }];
@@ -22,9 +22,8 @@ async function schemaIssues(res: Response): Promise<unknown[] | undefined> {
   }
 }
 
-
 /** One JSON line per agent request, for Vercel runtime logs. No headers, tokens, or bodies. */
-async function logged(route: "context" | "status" | "results", runId: string, fn: () => Promise<Response>): Promise<Response> {
+export async function logged(route: "context" | "status" | "results", runId: string, fn: () => Promise<Response>): Promise<Response> {
   const t0 = Date.now();
   const base = {
     msg: "agent_request",

@@ -377,66 +377,219 @@ describe("profiles: identity_key and RLS", () => {
 });
 
 describe("manual triggers (ignore run_days and the overnight window)", () => {
-  let db: TestDb;
-  // Tuesday 15:00 IST — not a run_day, and past 07:00 / 01:30.
-  const t = ist("2026-12-08", "15:00");
+  // Tuesday 15:00 IST: not a run_day, and long past the 01:30 sweep and 07:00 match deadlines.
+  const T = ist("2026-12-08", "15:00");
+  const iso = (d: Date) => d.toISOString();
 
-  beforeAll(async () => {
-    db = await makeDb();
+  async function fresh() {
+    const db = await makeDb();
     await seedPhase0(db);
     await setVault(db);
-  });
-
-  it("queues a sweep and an on_demand run when tick would no-op, and dispatch can claim them", async () => {
-    const tickRes = await tick(db, t);
-    expect(tickRes).toEqual({ sweeps_queued: 0, matches_queued: 0 });
-
-    const profile = await db.one<{ id: string; segment_id: string }>(
+    return db;
+  }
+  async function segmentProfile(db: TestDb) {
+    return db.one<{ id: string; segment_id: string }>(
       `select p.id, ps.segment_id from public.profiles p
          join public.profile_segments ps on ps.profile_id = p.id
-        where p.is_active limit 1`);
-    const out = (await db.one<{ r: any }>(
-      "select rolekart.trigger_run_now($1::uuid, $2::timestamptz) as r",
-      [profile.id, t.toISOString()],
-    )).r;
-    expect(out.run_type).toBe("on_demand");
-    expect(out.search_mode).toBe("segment");
-    expect(out.run_date).toBe("2026-12-08");
-    expect(out.sweep_ids).toHaveLength(1);
+        where p.is_active order by p.name limit 1`);
+  }
+  async function fallbackProfile(db: TestDb) {
+    return db.one<{ id: string }>(
+      `select p.id from public.profiles p
+        where p.is_active and not exists (select 1 from public.profile_segments ps where ps.profile_id = p.id) limit 1`);
+  }
+  const runNow = async (db: TestDb, profileId: string, now = T) =>
+    (await db.one<{ r: any }>("select rolekart.trigger_run_now($1::uuid, $2::timestamptz) as r", [profileId, iso(now)])).r;
+  const sweepNow = async (db: TestDb, segmentId: string, now = T) =>
+    (await db.one<{ r: any }>("select rolekart.trigger_sweep_now($1::uuid, $2::timestamptz) as r", [segmentId, iso(now)])).r;
+  const reap = async (db: TestDb, now: Date) =>
+    (await db.one<{ r: any }>("select rolekart.reap_stuck_runs($1::timestamptz) as r", [iso(now)])).r;
+  const setStatus = (db: TestDb, id: string, status: string) =>
+    db.query("update public.runs set status = $2, finished_at = now() where id = $1", [id, status]);
+  const statusOf = async (db: TestDb, id: string) =>
+    (await db.one<{ status: string }>("select status from public.runs where id = $1", [id])).status;
 
-    const again = (await db.one<{ r: any }>(
-      "select rolekart.trigger_run_now($1::uuid, $2::timestamptz) as r",
-      [profile.id, t.toISOString()],
-    )).r;
-    expect(again.run_id).toBe(out.run_id);
-    expect(again.sweep_ids[0]).toBe(out.sweep_ids[0]);
+  it("queues a sweep and an on_demand run when tick would no-op; the new sweep is not reaped mid-day", async () => {
+    const db = await fresh();
+    expect(await tick(db, T)).toEqual({ sweeps_queued: 0, matches_queued: 0 });
+    const profile = await segmentProfile(db);
 
-    const sweepId = (await db.one<{ id: string }>(
-      "select rolekart.trigger_sweep_now($1::uuid, $2::timestamptz) as id",
-      [profile.segment_id, t.toISOString()],
-    )).id;
-    expect(sweepId).toBe(out.sweep_ids[0]);
+    const out = await runNow(db, profile.id);
+    expect(out).toMatchObject({ run_type: "on_demand", status: "queued", search_mode: "segment",
+                                run_date: "2026-12-08", waiting_on_sweeps: true });
+    expect(out.sweeps).toHaveLength(1);
+    expect(out.sweeps[0]).toMatchObject({ status: "queued", requested_by: "manual" });
+    const sweepId: string = out.sweep_ids[0];
 
-    const deadline = (await db.one<{ d: string }>(
-      "select rolekart.run_deadline($1::uuid) as d", [sweepId])).d;
-    // Manual sweep must not inherit the 01:30 local morning deadline (already past at 15:00).
-    expect(new Date(deadline).getTime()).toBeGreaterThan(t.getTime());
+    // Same call again is a no-op that says so.
+    const again = await runNow(db, profile.id);
+    expect(again).toMatchObject({ run_id: out.run_id, status: "existing_active" });
+    expect(again.sweeps[0]).toMatchObject({ sweep_id: sweepId, status: "existing_active" });
 
-    const claimed = await dispatch(db, t);
-    expect(claimed).toContain(sweepId); // sweeps first, cap 1
+    // Sweeps go first, on_demand waits. 15:00 is long past the 01:30 morning deadline.
+    expect(await dispatch(db, T)).toEqual([sweepId]);
+    const deadline = (await db.one<{ d: string }>("select rolekart.run_deadline($1::uuid) as d", [sweepId])).d;
+    expect(new Date(deadline).getTime()).toBe(plusMin(T, 120).getTime());
+    await db.query("update public.runs set status = 'running', started_at = $2, last_heartbeat_at = $2 where id = $1",
+      [sweepId, iso(plusMin(T, 4))]);
+    expect(await reap(db, plusMin(T, 5))).toMatchObject({ deadline_retried: 0, deadline_timed_out: 0 });
+    expect(await statusOf(db, sweepId)).toBe("running");
   });
 
-  it("queues a fallback on_demand for a profile with no segment", async () => {
-    const fallback = await db.one<{ id: string }>(
-      `select p.id from public.profiles p
-        where p.is_active and not exists (
-          select 1 from public.profile_segments ps where ps.profile_id = p.id) limit 1`);
-    const out = (await db.one<{ r: any }>(
-      "select rolekart.trigger_run_now($1::uuid, $2::timestamptz) as r",
-      [fallback.id, t.toISOString()],
-    )).r;
-    expect(out.search_mode).toBe("fallback_search");
-    expect(out.sweep_ids).toEqual([]);
-    expect(out.run_type).toBe("on_demand");
+  it("requalifies a queued cron sweep that is past its morning deadline; leaves an in-time one alone", async () => {
+    const db = await fresh();
+    const monday = ist("2026-12-07", "00:00");
+    expect(await tick(db, monday)).toMatchObject({ sweeps_queued: 3 });
+    const profile = await segmentProfile(db);
+
+    // 00:30 is before 01:30: the cron sweep is fine as it is.
+    const inTime = await sweepNow(db, profile.segment_id, ist("2026-12-07", "00:30"));
+    expect(inTime).toMatchObject({ status: "existing_active", requested_by: "cron" });
+
+    // 03:00: past the deadline. A dispatched cron sweep would be reaped at once, so it becomes manual.
+    const late = ist("2026-12-07", "03:00");
+    const q = await sweepNow(db, profile.segment_id, late);
+    expect(q).toMatchObject({ status: "requeued", requested_by: "manual", run_status: "queued" });
+    await db.query("update rolekart.config set value = '3' where key = 'in_flight_cap'");
+    expect(await dispatch(db, late)).toContain(q.sweep_id);
+    // The two untouched cron sweeps are past 01:30 and get retried by the reaper. The manual one is not.
+    expect(await reap(db, plusMin(late, 5))).toMatchObject({ deadline_retried: 2 });
+    expect(await statusOf(db, q.sweep_id)).toBe("dispatched");
+    const d = (await db.one<{ d: string }>("select rolekart.run_deadline($1::uuid) as d", [q.sweep_id])).d;
+    expect(new Date(d).getTime()).toBe(plusMin(late, 120).getTime());
+  });
+
+  it("reports a finished or failed same-day sweep instead of silently reusing it", async () => {
+    const db = await fresh();
+    const profile = await segmentProfile(db);
+    const first = await sweepNow(db, profile.segment_id);
+    expect(first.status).toBe("queued");
+
+    await setStatus(db, first.sweep_id, "succeeded");
+    expect(await sweepNow(db, profile.segment_id)).toMatchObject({ sweep_id: first.sweep_id, status: "already_succeeded" });
+
+    await setStatus(db, first.sweep_id, "failed");
+    expect(await sweepNow(db, profile.segment_id)).toMatchObject({ sweep_id: first.sweep_id, status: "already_failed" });
+    await setStatus(db, first.sweep_id, "timed_out");
+    expect(await sweepNow(db, profile.segment_id)).toMatchObject({ status: "already_failed" });
+    expect((await db.one<{ n: number }>(
+      "select count(*)::int as n from public.runs where run_type = 'sweep' and segment_id = $1", [profile.segment_id])).n).toBe(1);
+  });
+
+  it("uses fallback_search when the mapped same-day sweep failed or timed out, or there is no segment", async () => {
+    const db = await fresh();
+    const profile = await segmentProfile(db);
+    const sweep = await sweepNow(db, profile.segment_id);
+    await setStatus(db, sweep.sweep_id, "timed_out");
+
+    const out = await runNow(db, profile.id);
+    expect(out).toMatchObject({ search_mode: "fallback_search", waiting_on_sweeps: false });
+    expect(out.sweeps[0]).toMatchObject({ status: "already_failed" });
+
+    const fb = await runNow(db, (await fallbackProfile(db)).id);
+    expect(fb).toMatchObject({ search_mode: "fallback_search", sweep_ids: [], run_type: "on_demand" });
+  });
+
+  it("does not dispatch an on_demand run before its sweeps are terminal, whatever in_flight_cap allows", async () => {
+    const db = await fresh();
+    await db.query("update rolekart.config set value = '3' where key = 'in_flight_cap'");
+    const profile = await segmentProfile(db);
+    const out = await runNow(db, profile.id);
+    const sweepId: string = out.sweep_ids[0];
+
+    expect(await dispatch(db, T)).toEqual([sweepId]);          // cap 3 had room for both
+    expect(await dispatch(db, plusMin(T, 15))).toEqual([]);    // sweep still dispatched
+    expect(await statusOf(db, out.run_id)).toBe("queued");
+
+    await setStatus(db, sweepId, "succeeded");
+    expect(await dispatch(db, plusMin(T, 30))).toEqual([out.run_id]);
+    expect((await db.one<{ search_mode: string }>("select search_mode from public.runs where id = $1", [out.run_id])).search_mode)
+      .toBe("segment");
+  });
+
+  it("switches a waiting on_demand run to fallback_search when its sweep fails, then dispatches it", async () => {
+    const db = await fresh();
+    await db.query("update rolekart.config set value = '3' where key = 'in_flight_cap'");
+    const out = await runNow(db, (await segmentProfile(db)).id);
+    expect(await dispatch(db, T)).toEqual(out.sweep_ids);
+    await setStatus(db, out.sweep_ids[0], "failed");
+
+    expect(await dispatch(db, plusMin(T, 15))).toEqual([out.run_id]);
+    expect((await db.one<{ search_mode: string }>("select search_mode from public.runs where id = $1", [out.run_id])).search_mode)
+      .toBe("fallback_search");
+  });
+
+  it("with in_flight_cap 1, a manual match needs a second dispatch after the sweep finishes", async () => {
+    const db = await fresh();
+    const out = await runNow(db, (await segmentProfile(db)).id);
+    expect(await dispatch(db, T)).toEqual(out.sweep_ids);       // cap 1: the sweep takes the only slot
+    expect(await dispatch(db, plusMin(T, 15))).toEqual([]);     // still in flight
+    await setStatus(db, out.sweep_ids[0], "succeeded");
+    expect(await dispatch(db, plusMin(T, 20))).toEqual([out.run_id]);
+  });
+
+  it("enforces the deadline on on_demand runs too: retry once, then time out", async () => {
+    const db = await fresh();
+    const out = await runNow(db, (await fallbackProfile(db)).id);
+    expect(await dispatch(db, T)).toEqual([out.run_id]);
+
+    const running = (at: Date) => db.query(
+      "update public.runs set status = 'running', started_at = $2, last_heartbeat_at = $2 where id = $1", [out.run_id, iso(at)]);
+    await running(plusMin(T, 5));
+    expect(await reap(db, plusMin(T, 10))).toMatchObject({ deadline_retried: 0 });
+
+    const late = plusMin(T, 121);                               // 120-minute budget after dispatch
+    await running(plusMin(late, -1));
+    expect(await reap(db, late)).toMatchObject({ deadline_retried: 1 });
+    expect(await statusOf(db, out.run_id)).toBe("queued");
+
+    expect(await dispatch(db, plusMin(late, 5))).toEqual([out.run_id]);
+    const late2 = plusMin(late, 5 + 120 + 60);                  // second budget plus the grace period
+    await running(plusMin(late2, -1));
+    expect(await reap(db, late2)).toMatchObject({ deadline_timed_out: 1 });
+    expect(await statusOf(db, out.run_id)).toBe("timed_out");
+  });
+
+  it("requires an active profile and keeps one unfinished on_demand run per profile per day", async () => {
+    const db = await fresh();
+    const profile = await segmentProfile(db);
+    await db.query("update public.profiles set is_active = false where id = $1", [profile.id]);
+    await expect(runNow(db, profile.id)).rejects.toThrow(/not active/);
+    await expect(runNow(db, "00000000-0000-4000-8000-000000000000")).rejects.toThrow(/unknown profile/);
+    await db.query("update public.profiles set is_active = true where id = $1", [profile.id]);
+
+    const out = await runNow(db, profile.id);
+    await expect(db.query(
+      `insert into public.runs (profile_id, run_type, run_date, search_mode, requested_by)
+       values ($1, 'on_demand', '2026-12-08', 'segment', 'manual')`, [profile.id])).rejects.toThrow(/duplicate key/);
+    await setStatus(db, out.run_id, "succeeded");
+    expect(await runNow(db, profile.id)).toMatchObject({ status: "queued" });  // a finished run does not block a new one
+  });
+
+  it("cannot be executed by anon or authenticated", async () => {
+    const db = await fresh();
+    const sigs = [
+      "rolekart.trigger_run_now(uuid, timestamptz)",
+      "rolekart.trigger_sweep_now(uuid, timestamptz)",
+      "rolekart.run_waiting_on_sweeps(uuid)",
+      "rolekart.run_deadline(uuid)",
+      "rolekart.dispatch_queued_runs(timestamptz)",
+      "rolekart.reap_stuck_runs(timestamptz)",
+    ];
+    for (const role of ["anon", "authenticated", "public"]) {
+      for (const sig of sigs) {
+        const r = await db.one<{ ok: boolean }>(
+          role === "public"
+            ? "select has_function_privilege(0, $1, 'execute') as ok"
+            : "select has_function_privilege($2, $1, 'execute') as ok",
+          role === "public" ? [sig] : [sig, role]);
+        expect(r.ok, `${role} ${sig}`).toBe(false);
+      }
+    }
+    const profile = await segmentProfile(db);
+    await expect(db.tx(async (q) => {
+      await q.query("set local role authenticated");
+      return q.query("select rolekart.trigger_run_now($1::uuid)", [profile.id]);
+    })).rejects.toThrow(/permission denied/);
   });
 });
