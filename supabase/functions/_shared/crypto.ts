@@ -95,10 +95,10 @@ export async function verifyRunToken(
 }
 
 /**
- * Webhook signature: X-RK-Signature = "sha256=" + hex(HMAC_SHA256(secret, `${timestamp}.${body}`)).
- * The routine's own header format is still an open question (spec, open question 1); this is the
- * RoleKart side, sent alongside any bearer the routine requires.
+ * Webhook signature, in the format the RoleKart Worker verifies:
+ *   X-RK-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
+ * The timestamp travels inside the header; there is no separate timestamp header.
  */
 export async function signWebhook(secret: string, timestamp: string, body: string): Promise<string> {
-  return `sha256=${await hmacSha256Hex(secret, `${timestamp}.${body}`)}`;
+  return `t=${timestamp},v1=${await hmacSha256Hex(secret, `${timestamp}.${body}`)}`;
 }
