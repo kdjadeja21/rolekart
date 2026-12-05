@@ -97,8 +97,8 @@ are registered. The Vault secrets above are set. If `rolekart_dispatch_fn_url` o
 
 ## Manual triggers (SQL editor)
 
-Apply `20261205230700_phase0_manual_trigger.sql` and then `20261205231500_phase0_on_demand_dispatch_reap.sql`
-only after the PR that adds them is merged.
+These two migrations are applied on the live project (after [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) merged):
+`20261205230700_phase0_manual_trigger.sql`, then `20261205231500_phase0_on_demand_dispatch_reap.sql`.
 
 These functions queue work now. They ignore `run_days` and the overnight window. They do not bypass
 `in_flight_cap` (1 in Phase 0). Manual sweeps and `on_demand` runs get `on_demand_deadline_minutes` (120)

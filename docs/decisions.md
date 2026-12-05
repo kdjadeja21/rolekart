@@ -32,7 +32,7 @@ The Worker confirmed the signature header is `X-RK-Signature: t=<unix seconds>,v
 
 ## 5 Dec 2026: Agent request logging
 
-Successful Worker callbacks did not appear in Vercel Hobby runtime logs. [PR #3](https://github.com/kdjadeja21/rolekart/pull/3) logs one JSON line per agent request (`msg: agent_request`, `route`, `run_id`, `mock`, `status`, `ms`). No headers, tokens, or bodies. [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) (open) adds Zod issue `path`, `code`, and `message` on HTTP 422 so a status schema mismatch is diagnosable next time.
+Successful Worker callbacks did not appear in Vercel Hobby runtime logs. [PR #3](https://github.com/kdjadeja21/rolekart/pull/3) logs one JSON line per agent request (`msg: agent_request`, `route`, `run_id`, `mock`, `status`, `ms`). No headers, tokens, or bodies. [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) adds Zod issue `path`, `code`, and `message` on HTTP 422 so a status schema mismatch is diagnosable next time.
 
 ## 5 Dec 2026: Serverless Postgres client settings
 
@@ -46,9 +46,9 @@ The Mumbai project was created through the Vercel Supabase connector, which set 
 
 `public.agent_nonces`, `rolekart.config`, and `rolekart.run_batches` have row level security enabled and no policies. Authenticated and anonymous roles cannot read or write them. The service role used by the API bypasses RLS. Advisors report this as INFO. It is intentional, not an oversight.
 
-## 5 Dec 2026: Manual triggers (PR #5, open)
+## 5 Dec 2026: Manual triggers (PR #5)
 
-There was no supported way to queue a run outside `run_days` and the overnight window. [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) adds `rolekart.trigger_sweep_now(segment_id)` and `rolekart.trigger_run_now(profile_id)`, plus runbook steps. Dispatch stays a separate `select rolekart.dispatch_queued_runs()` and still respects `in_flight_cap`. Do not apply the PR's migrations until it is merged. Independent review of the first version led to these choices:
+There was no supported way to queue a run outside `run_days` and the overnight window. [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) adds `rolekart.trigger_sweep_now(segment_id)` and `rolekart.trigger_run_now(profile_id)`, plus runbook steps. Dispatch stays a separate `select rolekart.dispatch_queued_runs()` and still respects `in_flight_cap`. Both migrations were applied to the live project after the merge, at 23:37 IST on 5 Dec 2026. Independent review of the first version led to these choices:
 
 - **A manual run is an `on_demand` run, not a `match`.** It does not collide with the scheduled match for the same morning. At most one unfinished `on_demand` run exists per profile per local date (a unique partial index), so a second call returns the existing run with `status: existing_active`.
 - **Manual and `on_demand` runs get a 120-minute budget** after dispatch (`on_demand_deadline_minutes`), so a mid-day run is not reaped against 01:30 or 07:00.
