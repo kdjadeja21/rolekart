@@ -46,8 +46,13 @@ Every call: `Authorization: Bearer <run_token>`, `X-RK-Timestamp: <unix seconds>
 - API: https://srfnpqxlfiytfksbxcoe.supabase.co
 - dispatch-runs (deployed, `verify_jwt = false`): https://srfnpqxlfiytfksbxcoe.supabase.co/functions/v1/dispatch-runs
 
-Migrations `phase0_core_schema`, `phase0_scheduling_functions`, `phase0_cron_jobs`, and
-`phase0_advisor_fixes` are applied. pg_cron, pg_net, and Vault are enabled. The five cron jobs
+- Vercel project: `rolekart` (team kdjadeja209, Hobby), region `bom1`, deployment protection off
+- Public API: https://rolekart.vercel.app (production, built from `main`; callback URLs are `https://rolekart.vercel.app/agent/runs/<run_id>`)
+- Vercel env var names: `RK_RUN_TOKEN_SECRET`, `RK_MOCK_CONTEXT` (=1 for the hand-fired spike). `DATABASE_URL` is still to be set.
+- Vault secret names set: `rolekart_dispatch_fn_url`, `rolekart_dispatch_fn_auth`, `rolekart_run_token_secret`, `rolekart_webhook_url`, `rolekart_webhook_secret`, `rolekart_api_base_url`. `rolekart_webhook_bearer` is intentionally unset.
+
+Migrations `phase0_core_schema`, `phase0_scheduling_functions`, `phase0_cron_jobs`, `phase0_advisor_fixes`, and
+`phase0_in_flight_cap_1` are applied. pg_cron, pg_net, and Vault are enabled. The five cron jobs
 are registered. Vault is empty on purpose until the Worker secrets are known; without
 `rolekart_dispatch_fn_url` and `rolekart_dispatch_fn_auth`, `dispatch_queued_runs()` logs a
 warning and posts nothing.
