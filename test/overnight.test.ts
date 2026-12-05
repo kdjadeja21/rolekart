@@ -375,3 +375,68 @@ describe("profiles: identity_key and RLS", () => {
     await expect(as(owner, "update public.matches set match_pct = 100")).rejects.toThrow(/permission denied/);
   });
 });
+
+describe("manual triggers (ignore run_days and the overnight window)", () => {
+  let db: TestDb;
+  // Tuesday 15:00 IST — not a run_day, and past 07:00 / 01:30.
+  const t = ist("2026-12-08", "15:00");
+
+  beforeAll(async () => {
+    db = await makeDb();
+    await seedPhase0(db);
+    await setVault(db);
+  });
+
+  it("queues a sweep and an on_demand run when tick would no-op, and dispatch can claim them", async () => {
+    const tickRes = await tick(db, t);
+    expect(tickRes).toEqual({ sweeps_queued: 0, matches_queued: 0 });
+
+    const profile = await db.one<{ id: string; segment_id: string }>(
+      `select p.id, ps.segment_id from public.profiles p
+         join public.profile_segments ps on ps.profile_id = p.id
+        where p.is_active limit 1`);
+    const out = (await db.one<{ r: any }>(
+      "select rolekart.trigger_run_now($1::uuid, $2::timestamptz) as r",
+      [profile.id, t.toISOString()],
+    )).r;
+    expect(out.run_type).toBe("on_demand");
+    expect(out.search_mode).toBe("segment");
+    expect(out.run_date).toBe("2026-12-08");
+    expect(out.sweep_ids).toHaveLength(1);
+
+    const again = (await db.one<{ r: any }>(
+      "select rolekart.trigger_run_now($1::uuid, $2::timestamptz) as r",
+      [profile.id, t.toISOString()],
+    )).r;
+    expect(again.run_id).toBe(out.run_id);
+    expect(again.sweep_ids[0]).toBe(out.sweep_ids[0]);
+
+    const sweepId = (await db.one<{ id: string }>(
+      "select rolekart.trigger_sweep_now($1::uuid, $2::timestamptz) as id",
+      [profile.segment_id, t.toISOString()],
+    )).id;
+    expect(sweepId).toBe(out.sweep_ids[0]);
+
+    const deadline = (await db.one<{ d: string }>(
+      "select rolekart.run_deadline($1::uuid) as d", [sweepId])).d;
+    // Manual sweep must not inherit the 01:30 local morning deadline (already past at 15:00).
+    expect(new Date(deadline).getTime()).toBeGreaterThan(t.getTime());
+
+    const claimed = await dispatch(db, t);
+    expect(claimed).toContain(sweepId); // sweeps first, cap 1
+  });
+
+  it("queues a fallback on_demand for a profile with no segment", async () => {
+    const fallback = await db.one<{ id: string }>(
+      `select p.id from public.profiles p
+        where p.is_active and not exists (
+          select 1 from public.profile_segments ps where ps.profile_id = p.id) limit 1`);
+    const out = (await db.one<{ r: any }>(
+      "select rolekart.trigger_run_now($1::uuid, $2::timestamptz) as r",
+      [fallback.id, t.toISOString()],
+    )).r;
+    expect(out.search_mode).toBe("fallback_search");
+    expect(out.sweep_ids).toEqual([]);
+    expect(out.run_type).toBe("on_demand");
+  });
+});

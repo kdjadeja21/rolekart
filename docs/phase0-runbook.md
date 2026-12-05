@@ -16,6 +16,7 @@ profiles in the same segment share one sweep and every match run finishes before
 | Bot auth: run-scoped HS256 token, `X-RK-Timestamp` window, `X-RK-Nonce` replay check | `src/server/auth.ts`, `supabase/functions/_shared/crypto.ts` |
 | Schema, RLS, identity_key + segment triggers, usage views | `supabase/migrations/20261205120000_phase0_core_schema.sql` |
 | tick / dispatch / reap / cleanup / contact-refresh + `rolekart.phase0_report()` | `supabase/migrations/20261205120100_phase0_scheduling_functions.sql` |
+| Manual trigger functions (`trigger_run_now`, `trigger_sweep_now`) | `supabase/migrations/20261205230700_phase0_manual_trigger.sql` |
 | pg_cron registrations (pg_cron + pg_net only; no Vercel Cron) | `supabase/migrations/20261205120200_phase0_cron_jobs.sql` |
 | Advisor fix: index on `matches.job_id` | `supabase/migrations/20261205120300_phase0_advisor_fixes.sql` |
 | dispatch-runs Edge Function (Vault secrets, signs + POSTs the webhook) | `supabase/functions/dispatch-runs/index.ts` |
@@ -48,7 +49,7 @@ Every call: `Authorization: Bearer <run_token>`, `X-RK-Timestamp: <unix seconds>
 
 - Vercel project: `rolekart` (team kdjadeja209, Hobby), region `bom1`, deployment protection off
 - Public API: https://rolekart.vercel.app (production, built from `main`; callback URLs are `https://rolekart.vercel.app/agent/runs/<run_id>`)
-- Vercel env var names: `RK_RUN_TOKEN_SECRET`, `RK_MOCK_CONTEXT` (=1 for the hand-fired spike). `DATABASE_URL` is still to be set.
+- Vercel env var names: `DATABASE_URL` (transaction pooler, production+preview), `RK_RUN_TOKEN_SECRET`, `RK_MOCK_CONTEXT` (=1 until the overnight run).
 - Vault secret names set: `rolekart_dispatch_fn_url`, `rolekart_dispatch_fn_auth`, `rolekart_run_token_secret`, `rolekart_webhook_url`, `rolekart_webhook_secret`, `rolekart_api_base_url`. `rolekart_webhook_bearer` is intentionally unset.
 
 Migrations `phase0_core_schema`, `phase0_scheduling_functions`, `phase0_cron_jobs`, `phase0_advisor_fixes`, and
@@ -89,3 +90,52 @@ warning and posts nothing.
 `in_flight_cap` 1 (Phase 0: the Worker runs one job at a time), `dispatch_window_end` 06:00, `sweep_deadline` 01:30,
 `reap_dispatch_minutes` 15 (N1), `reap_heartbeat_minutes` 30 (N2), `max_dispatch_attempts` 3,
 `contact_refresh_days` 30, `max_roles` 5, `max_trending` 2, `min_match_pct` 50.
+
+## Manual triggers (SQL editor)
+
+These functions queue work immediately: they ignore `run_days` and the overnight window. They do not
+bypass `in_flight_cap` (currently 1). Manual and `on_demand` runs use a deadline of
+`on_demand_deadline_minutes` (120) after dispatch, so they are not reaped against the 01:30 / 07:00
+morning cutoffs.
+
+Apply `20261205230700_phase0_manual_trigger.sql` after this PR is merged; do not run it earlier.
+
+```sql
+-- Queue a profile run now (also queues any missing segment sweeps for the owner's local date).
+-- Returns { run_id, run_type: "on_demand", run_date, search_mode, sweep_ids }.
+select rolekart.trigger_run_now('<profile_uuid>');
+
+-- Queue only a segment sweep for the segment-local date.
+select rolekart.trigger_sweep_now('<segment_uuid>');
+
+-- Claim and POST queued runs to dispatch-runs (respects in_flight_cap).
+select rolekart.dispatch_queued_runs();
+
+-- Optional: the regular tick is a no-op outside run_days / the morning window; safe to run anytime.
+select rolekart.tick_queue_runs();
+```
+
+### Hand-fire fixture webhooks (mock spike, no DB)
+
+Requires `RK_MOCK_CONTEXT=1` on the API, plus `RK_API_BASE_URL=https://rolekart.vercel.app`,
+`RK_RUN_TOKEN_SECRET`, `RK_WEBHOOK_SECRET`, and `RK_WEBHOOK_URL`.
+
+```bash
+npm run fire-fixture -- sweep --send
+npm run fire-fixture -- match --send
+```
+
+The Worker should call `POST /agent/runs/{id}/status` with one of:
+
+```json
+{ "state": "running" }
+{ "state": "succeeded", "stats": { "found": 41, "kept": 7 },
+  "usage": { "tool_calls": 28, "pages_fetched": 40, "usage_units": 120000, "cost_estimate": null } }
+{ "state": "failed", "error_code": "sources_unreachable", "error_message": "...", "usage": { } }
+```
+
+`state` is required (not `status`). `running` must have no other fields. `usage` may only contain
+`tool_calls`, `pages_fetched`, `usage_units`, `cost_estimate`. Extra keys are rejected with HTTP 422
+`schema_violation`; the bot may fix and resend (the 22:47 / 22:49 IST fixture runs did this once
+each, then succeeded). Runtime logs now include the Zod issue `path` / `code` / `message` on 422s.
+

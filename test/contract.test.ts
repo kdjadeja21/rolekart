@@ -69,5 +69,12 @@ describe("result schema v1.1 (frozen)", () => {
       usage: { tool_calls: 28, pages_fetched: 40, usage_units: 120000, cost_estimate: null } }).success).toBe(true);
     expect(StatusBody.safeParse({ state: "failed" }).success).toBe(false);
     expect(StatusBody.safeParse({ state: "done" }).success).toBe(false);
+    // .strict(): unknown keys and usage fields not in the spec are rejected (Worker 422s).
+    expect(StatusBody.safeParse({ state: "running", heartbeat: true }).success).toBe(false);
+    expect(StatusBody.safeParse({ status: "succeeded" }).success).toBe(false);
+    expect(StatusBody.safeParse({ state: "completed" }).success).toBe(false);
+    expect(StatusBody.safeParse({ state: "succeeded", usage: { tokens: 12 } }).success).toBe(false);
+    expect(StatusBody.safeParse({ state: "succeeded", duration_ms: 1000 }).success).toBe(false);
+    expect(StatusBody.safeParse({ state: "succeeded", run_id: "7c1e0000-0000-4000-8000-000000000002" }).success).toBe(false);
   });
 });
