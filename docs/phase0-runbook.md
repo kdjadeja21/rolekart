@@ -46,20 +46,19 @@ Every call: `Authorization: Bearer <run_token>`, `X-RK-Timestamp: <unix seconds>
 - API: https://srfnpqxlfiytfksbxcoe.supabase.co
 - dispatch-runs (deployed, `verify_jwt = false`): https://srfnpqxlfiytfksbxcoe.supabase.co/functions/v1/dispatch-runs
 
-- Vercel project: `rolekart` (team kdjadeja209, Hobby), region `bom1`, deployment protection off
-- Public API: https://rolekart.vercel.app (production, built from `main`; callback URLs are `https://rolekart.vercel.app/agent/runs/<run_id>`)
-- Vercel env var names: `RK_RUN_TOKEN_SECRET`, `RK_MOCK_CONTEXT` (=1 for the hand-fired spike). `DATABASE_URL` is still to be set.
+- Vercel project: `rolekart` (team kdjadeja209, Hobby), region `bom1`, deployment protection off, linked to the GitHub repo
+- Public API: https://rolekart.vercel.app (production auto-deploys from `main`; callback URLs are `https://rolekart.vercel.app/agent/runs/<run_id>`)
+- Vercel env var names: `DATABASE_URL` (transaction pooler, Production and Preview), `RK_RUN_TOKEN_SECRET`, `RK_MOCK_CONTEXT` (`1` until the overnight run)
 - Vault secret names set: `rolekart_dispatch_fn_url`, `rolekart_dispatch_fn_auth`, `rolekart_run_token_secret`, `rolekart_webhook_url`, `rolekart_webhook_secret`, `rolekart_api_base_url`. `rolekart_webhook_bearer` is intentionally unset.
 
 Migrations `phase0_core_schema`, `phase0_scheduling_functions`, `phase0_cron_jobs`, `phase0_advisor_fixes`, and
 `phase0_in_flight_cap_1` are applied. pg_cron, pg_net, and Vault are enabled. The five cron jobs
-are registered. Vault is empty on purpose until the Worker secrets are known; without
-`rolekart_dispatch_fn_url` and `rolekart_dispatch_fn_auth`, `dispatch_queued_runs()` logs a
-warning and posts nothing.
+are registered. The Vault secrets above are set. If `rolekart_dispatch_fn_url` or
+`rolekart_dispatch_fn_auth` is ever missing, `dispatch_queued_runs()` logs a warning and posts nothing.
 
-## Steps still needed (each needs Krushnasinh's go-ahead where marked)
+## Done so far
 
-1. **Vault secrets** (SQL editor, never committed):
+1. Vault secrets are set. The SQL below is the shape, for reference. Never commit values.
    ```sql
    select vault.create_secret('https://srfnpqxlfiytfksbxcoe.supabase.co/functions/v1/dispatch-runs', 'rolekart_dispatch_fn_url');
    select vault.create_secret('<random 32+ bytes>', 'rolekart_dispatch_fn_auth');
@@ -67,20 +66,24 @@ warning and posts nothing.
    select vault.create_secret('<random 32+ bytes, shared with the Worker>', 'rolekart_webhook_secret');
    select vault.create_secret('<random 32+ bytes>', 'rolekart_run_token_secret');
    select vault.create_secret('https://<rolekart API host>', 'rolekart_api_base_url');
-   -- optional, only if the routine requires its own bearer:
+   -- optional, only if the routine requires its own bearer (unset):
    select vault.create_secret('<routine bearer>', 'rolekart_webhook_bearer');
    ```
-2. **[approval] Vercel project** for this repo with env `DATABASE_URL` (pooler, transaction mode) and
-   `RK_RUN_TOKEN_SECRET` (= `rolekart_run_token_secret`). The Worker must reach the API without Vercel
-   deployment protection, so this is a public deployment.
-3. **Spike (by hand).** Deploy once with `RK_MOCK_CONTEXT=1`, then
-   `node scripts/fire-fixture.ts sweep --send` and `... match --send`. The Worker should read the fixture
-   context and post a sample result of each kind (expect `200 {"accepted":1,...,"mock":true}`).
-4. **Seed.** Sign up the owner account through Supabase Auth, then run
+2. Vercel project `rolekart` exists, is public, and is git-linked. `DATABASE_URL` reaches Postgres: a
+   non-fixture `GET /context` returns `404 run_not_found`.
+3. The mock spike is done. The Worker read the fixture context and posted a sample result of each kind
+   (`200 {"accepted":1,...,"mock":true}`). Re-run it with `npm run fire-fixture -- sweep --send` and
+   `npm run fire-fixture -- match --send` while `RK_MOCK_CONTEXT=1`.
+
+## Steps still needed (each needs Krushnasinh's go-ahead where marked)
+
+1. **[approval] Owner account and seed.** Sign up the owner account through Supabase Auth, then run
    `select set_config('rolekart.seed_email', '<email>', false);` and `supabase/seed/phase0_test_profiles.sql`.
-5. **Overnight.** Runs happen only on run_days (Mon/Wed/Fri). Next window: Sunday night into
-   **Monday 7 Dec 2026, 00:00-07:00 IST**. Set `RK_MOCK_CONTEXT=0` before then.
-6. **Check at 07:00 IST**: `select rolekart.phase0_report('2026-12-07');` Pass = `checks` shows
+2. **[approval] Mock off.** Set `RK_MOCK_CONTEXT=0` on Vercel (Production and Preview) and redeploy production
+   before the window. Env changes apply only to a new deployment.
+3. **Overnight.** Runs happen only on run_days (Mon/Wed/Fri). Next window: Sunday night 6 Dec into
+   **Monday 7 Dec 2026, 00:00-07:00 IST**.
+4. **Check at 07:00 IST**: `select rolekart.phase0_report('2026-12-07');` Pass = `checks` shows
    `one_sweep_per_segment: true`, `shared_segments: 3`, `profiles_due: 10`, `matches_succeeded: 10`,
    `all_matches_before_ready_by: true`. Weekly usage: `public.usage_by_segment_week`, `public.usage_by_profile_week`.
 

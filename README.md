@@ -6,8 +6,8 @@ This repository is the RoleKart backend: the database, the scheduler, and the AP
 
 ## How the pieces fit
 
-- **Supabase** (`ap-south-1`, project `rolekart`) holds Postgres, Auth, Storage, Vault, and the `dispatch-runs` Edge Function. All scheduling uses `pg_cron` and `pg_net`. There is no Vercel Cron job. `pg_cron` ticks and dispatches queued runs. `pg_net` invokes `dispatch-runs`, which signs a webhook and POSTs it to the Worker.
-- **Vercel** (Hobby, region `bom1`) hosts the Next.js agent API at https://rolekart.vercel.app. Production deploys automatically from `main` once git is linked. The dashboard is not built yet. `app/page.tsx` is a placeholder until Phase 2.
+- **Supabase** (`ap-south-1`, project `rolekart`) holds Postgres, Auth, Vault, and the `dispatch-runs` Edge Function. All scheduling uses `pg_cron` and `pg_net`. There is no Vercel Cron job. `pg_cron` ticks and dispatches queued runs. `pg_net` invokes `dispatch-runs`, which signs a webhook and POSTs it to the Worker.
+- **Vercel** (Hobby, region `bom1`) hosts the Next.js agent API at https://rolekart.vercel.app. The project is linked to this GitHub repo, so production deploys automatically from `main`. The dashboard is not built yet. `app/page.tsx` is a placeholder until Phase 2.
 - **RoleKart Worker** is a stateless webhook bot. It receives a signed run payload, reads context from the API, and posts status and results back. It never talks to the database directly.
 
 The backend is the source of truth. [docs/backend-design.md](docs/backend-design.md) is the contract.

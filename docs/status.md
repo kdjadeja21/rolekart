@@ -18,7 +18,7 @@ Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freez
 | Agent request logging | Done. [PR #3](https://github.com/kdjadeja21/rolekart/pull/3). |
 | Serverless `postgres.js` settings (`max: 1`, `prepare: false`, `ssl: "require"`) | Done. [PR #4](https://github.com/kdjadeja21/rolekart/pull/4). |
 | Mock-mode hand-fire of fixture sweep and match | Done. Worker callbacks succeeded with `mock: true`. A `POST /status` 422 happened once per run, then a corrected 200. The Worker should send the strict `StatusBody` in [architecture.md](architecture.md). [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) logs 422 issue paths. |
-| Manual trigger SQL and runbook | Pending merge of [PR #5](https://github.com/kdjadeja21/rolekart/pull/5). Do not apply its migration until then. |
+| Manual trigger SQL and runbook | Review fixes pushed to [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) (two migrations, tests, runbook). Pending merge. Do not apply its migrations until then. |
 | Owner signs up through Supabase Auth, then seed 10 test profiles | Pending. Needs approval. Do not seed yet. Set `rolekart.seed_email` first. See the runbook. |
 | `RK_MOCK_CONTEXT=0` on Vercel, then a production deploy | Pending. Do this before the overnight window. Mock is still on (`1`). |
 | Overnight window, Sunday 6 Dec 2026 into Monday 7 Dec 2026, 00:00 to 07:00 IST | Pending. Runs only on `run_days`. This is the next Monday window. |

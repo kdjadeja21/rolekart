@@ -82,20 +82,22 @@ npm run fire-fixture -- sweep --send
 npm run fire-fixture -- match --send
 ```
 
-**SQL editor, already on `main`.** These functions ignore nothing about `run_days`. `tick_queue_runs()` is a no-op outside a run morning. `dispatch_queued_runs()` can still claim already-queued rows after the window (it uses one tick in that case) and still respects `in_flight_cap` (1).
+**SQL editor, already on `main`.** `tick_queue_runs()` queues nothing outside a run morning and the early window. `dispatch_queued_runs()` can still claim rows that are already queued, after the window too, and respects `in_flight_cap` (1).
 
 ```sql
 select rolekart.tick_queue_runs();
 select rolekart.dispatch_queued_runs();
 ```
 
-**SQL editor, after [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) is merged and its migration is applied.** These queue a sweep or a profile `on_demand` run immediately, ignoring `run_days` and the overnight window. Then dispatch by hand.
+**SQL editor, after [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) is merged and its two migrations are applied.** These queue a sweep or an `on_demand` profile run now, ignoring `run_days` and the overnight window. Then dispatch by hand.
 
 ```sql
 select rolekart.trigger_run_now('<profile_uuid>');
 select rolekart.trigger_sweep_now('<segment_uuid>');
 select rolekart.dispatch_queued_runs();
 ```
+
+`trigger_sweep_now` returns a `status` (`queued`, `requeued`, `existing_active`, `already_succeeded`, `already_failed`). With `in_flight_cap` 1, a manual profile run needs a second `dispatch_queued_runs()` after its sweep finishes, or you wait for the 15-minute cron. The [runbook](phase0-runbook.md#manual-triggers-sql-editor) has the status table and the full sequence.
 
 ## How to check results
 

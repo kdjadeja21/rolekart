@@ -29,16 +29,16 @@ Times below are local to the profile or segment owner. Phase 0 test profiles use
 
 A Friday morning in IST therefore looks like this: queue around 00:00, sweeps by 01:30, matches finished and visible by 07:00, dispatch work spread between 00:00 and 06:00 so the single in-flight slot can turn over.
 
-Hand-fire and SQL triggers are in [operations.md](operations.md) and the [Phase 0 runbook](phase0-runbook.md). After [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) merges, `rolekart.trigger_run_now` and `rolekart.trigger_sweep_now` can queue a run outside `run_days` and the window.
+Hand-fire and SQL triggers are in [operations.md](operations.md) and the [Phase 0 runbook](phase0-runbook.md). After [PR #5](https://github.com/kdjadeja21/rolekart/pull/5) merges, `rolekart.trigger_run_now` and `rolekart.trigger_sweep_now` can queue a run outside `run_days` and the window. A manual profile run is an `on_demand` run. Dispatch holds it until its mapped sweeps are terminal.
 
 ## Webhook and callback contract
 
 The details, including JSON Schema v1.1, are in [backend-design.md](backend-design.md). This is the shape only.
 
-`dispatch-runs` POSTs to the Worker webhook:
+`dispatch-runs` POSTs to the Worker webhook. This example is a sweep, so `profile_id` is `null`. A match or `on_demand` run has a `profile_id`, and `segment_id` is `null`.
 
 ```json
-{ "run_id": "...", "profile_id": "...", "segment_id": "...", "run_type": "sweep",
+{ "run_id": "...", "profile_id": null, "segment_id": "...", "run_type": "sweep",
   "callback_url": "https://rolekart.vercel.app/agent/runs/<run_id>",
   "run_token": "...", "expires_at": "..." }
 ```
