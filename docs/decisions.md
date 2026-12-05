@@ -72,3 +72,12 @@ Approved by the owner at 23:46 IST on 5 Dec 2026 as part of the overnight end-to
 - **POST /runs.** Reuses `rolekart.trigger_run_now`. 409 `run_in_progress` while the profile has an unfinished `on_demand` run. 429 `on_demand_limit_reached` after `on_demand_runs_per_user_per_day` runs for the user's local date. That key is optional in `rolekart.config`; the code default is 3 (open question 5, a product decision). After a 202 the API calls `rolekart.dispatch_queued_runs()` once so the run does not wait for the next 15-minute tick. `in_flight_cap` and sweep-first ordering still apply.
 - **Real context needs no flag change.** `RK_MOCK_CONTEXT=1` only intercepts the two fixture run ids. Any other run id, including user-triggered runs, already reads and writes the database. Turning mock off is still the plan before the overnight run.
 - **Deferred:** `DELETE /profiles/{id}`, resume upload, `GET /profiles/{id}/digest/latest`, and rate limits on `POST /profiles` (Phase 5).
+
+## 6 Dec 2026: Phase 2 minimal dashboard
+
+- **Client-side Supabase session.** Pages are client components. `@supabase/supabase-js` keeps the session in the browser and sends the access token as a Bearer to the user API. There is no server-side cookie session, so there is no middleware and nothing extra to secure on the server. Server-rendered pages can come later if needed.
+- **Email and password sign-in.** Magic links depend on the default Supabase mailer, which is rate limited. Password sign-in works even if the confirmation email is slow. Sign-up still needs the confirmation link unless "Confirm email" is turned off in Supabase Auth.
+- **Plain CSS, not shadcn.** One `app/globals.css`. No Tailwind setup or component generator for a five-page MVP. Easy to swap later.
+- **Run now polls.** After `POST /runs` the page polls `GET /runs/{id}` every 10 seconds while the run is queued, dispatched, or running, and reloads matches when it finishes. With `in_flight_cap = 1` a segment run takes two dispatches (sweep, then match), so the page explains which step it is waiting on.
+- **Untrusted links.** Apply, company, contact, and evidence links come from the Worker. The dashboard renders them only when they parse as `http:` or `https:`, with `rel="noopener noreferrer nofollow"`. React escapes all text.
+- **Link re-check before publish is deferred.** The sweep already checks links. Matches whose link is not `ok` show a "may be closed" note, as the spec allows for blocked or unverified links. A server-side HEAD/GET re-check at publish time is a follow-up.

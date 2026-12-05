@@ -136,6 +136,17 @@ For a live API check of the database path, `GET /agent/runs/<non-fixture-uuid>/c
 
 **Pooler host `aws-0-...` and "tenant not found".** That index was guessed from the region. Use the host from Connect. For this project it has been `aws-1-ap-south-1.pooler.supabase.com`.
 
+## Supabase Auth settings for the dashboard
+
+The Supabase connector cannot change these. Set them once in the dashboard: Authentication, then URL Configuration.
+
+| Setting | Value |
+| --- | --- |
+| Site URL | `https://rolekart.vercel.app` |
+| Redirect URLs | `https://rolekart.vercel.app/**`, `https://rolekart-*-kdjadeja209.vercel.app/**` (previews), `http://localhost:3000/**` |
+
+Sign-up sends a confirmation email through the default Supabase mailer, which has a low hourly limit. For a quick first sign-in you can turn off Authentication, then Sign In / Providers, then Email, then "Confirm email". Turn it back on before inviting anyone else. Email and password sign-in is already enabled. Anonymous sign-ins stay off; the API rejects anonymous tokens anyway.
+
 ## User API quick checks
 
 All user endpoints need `Authorization: Bearer <Supabase access token>`. Without it they return `401 {"error":"unauthorized"}` and never touch the database:
