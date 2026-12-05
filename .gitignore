@@ -4,3 +4,5 @@ node_modules/
 .vercel
 .next/
 supabase/.temp/
+tsconfig.tsbuildinfo
+next-env.d.ts

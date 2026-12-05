@@ -9,6 +9,16 @@ Your personal job scout. Tell it what you want (full-time, internship, contract,
 
 ## Docs
 - [Backend design](docs/backend-design.md)
+- [Phase 0 runbook](docs/phase0-runbook.md)
+
+## Develop
+```bash
+npm ci
+npm run typecheck     # tsc
+npm test              # vitest: contract, auth, and a simulated overnight run on PGlite (Postgres 17)
+npm run check:edge    # deno check of the dispatch-runs Edge Function
+npm run build         # next build
+```
 
 ## Status
-Design done. Build follows the phased plan in the design doc, starting with Phase 0 (overnight webhook test with 10 profiles).
+Phase 0 (overnight webhook test with 10 profiles) is built and tested locally; see the runbook for what is needed to run it live.

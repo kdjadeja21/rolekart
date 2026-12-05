@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.1",
+  "run_id": "aa100000-0000-4000-8000-000000000001",
+  "kind": "sweep",
+  "batch": { "seq": 1, "final": true },
+  "jobs": [
+    {
+      "title": "Full Stack Development Intern",
+      "company": {
+        "name": "Meru Technosoft",
+        "website": "https://merutechnosoft.com",
+        "linkedin_url": "https://www.linkedin.com/company/meru-technosoft",
+        "linkedin_checked_at": "2026-12-07T00:40:00Z",
+        "x_handle": null,
+        "x_status": "not_found",
+        "x_handle_checked_at": "2026-12-07T00:40:00Z"
+      },
+      "job_type": "internship",
+      "location_text": "Ahmedabad (on-site)",
+      "cities": ["Ahmedabad"],
+      "is_remote": false,
+      "pay": { "text": "Rs 5,000/month", "min": 5000, "max": 5000, "currency": "INR", "period": "month" },
+      "deadline": "2027-01-02",
+      "apply_url": "https://internshala.com/internship/detail/fixture-1796293861?utm_source=feed",
+      "source": "internshala",
+      "source_job_id": "1796293861",
+      "posted_at": "2026-12-04T03:00:00Z",
+      "link": { "status": "ok", "http_status": 200, "checked_at": "2026-12-07T00:41:00Z" },
+      "contacts": [
+        {
+          "name": "A. Founder",
+          "title": "Founder",
+          "role_kind": "founder",
+          "linkedin_url": "https://www.linkedin.com/in/fixture-founder",
+          "x_handle": null,
+          "evidence_url": "https://merutechnosoft.com/about",
+          "confidence": "high",
+          "status": "active",
+          "last_checked_at": "2026-12-07T00:42:00Z"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "sources_searched": ["internshala", "linkedin"],
+    "candidates_found": 41,
+    "link_checked": 12,
+    "contacts_refreshed": 3,
+    "contacts_reused": 10
+  }
+}

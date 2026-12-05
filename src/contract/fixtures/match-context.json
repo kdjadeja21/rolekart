@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.1",
+  "run": {
+    "id": "7c1e0000-0000-4000-8000-000000000002",
+    "type": "match",
+    "local_date": "2026-12-07",
+    "results_ready_by": "2026-12-07T07:00:00+05:30",
+    "search_mode": "segment"
+  },
+  "profile": {
+    "id": "b2d00000-0000-4000-8000-000000000006",
+    "name": "Adityasinh",
+    "role_types": ["internship"],
+    "locations": ["Ahmedabad", "Gandhinagar", "Remote"],
+    "experience_level": "student",
+    "links": {
+      "portfolio_url": "https://portfolioadityasinh.vercel.app/",
+      "github_url": null,
+      "linkedin_url": null,
+      "x_handle": null
+    },
+    "resume_text": null,
+    "about": null,
+    "skills": ["React", "Next.js", "Node", "Firebase"],
+    "sources": ["internshala", "linkedin", "wellfound", "yc", "hn"]
+  },
+  "limits": { "max_roles": 5, "max_trending": 2, "min_match_pct": 50, "deadline_minutes": 40 },
+  "candidate_job_ids": ["f10c0000-0000-4000-8000-000000000003"],
+  "jobs": [
+    {
+      "id": "f10c0000-0000-4000-8000-000000000003",
+      "title": "Full Stack Development Intern",
+      "job_type": "internship",
+      "location_text": "Ahmedabad (on-site)",
+      "cities": ["Ahmedabad"],
+      "is_remote": false,
+      "pay_text": "Rs 5,000/month",
+      "deadline": "2027-01-02",
+      "apply_url": "https://internshala.com/internship/detail/fixture-1796293861",
+      "source": "internshala",
+      "posted_at": "2026-12-04T03:00:00Z",
+      "link_status": "ok",
+      "company": {
+        "name": "Meru Technosoft",
+        "website": "https://merutechnosoft.com",
+        "linkedin_url": "https://www.linkedin.com/company/meru-technosoft",
+        "x_handle": null,
+        "x_status": "not_found",
+        "contacts": [
+          {
+            "name": "A. Founder",
+            "title": "Founder",
+            "role_kind": "founder",
+            "linkedin_url": "https://www.linkedin.com/in/fixture-founder",
+            "x_handle": null,
+            "evidence_url": "https://merutechnosoft.com/about",
+            "confidence": "high"
+          }
+        ]
+      }
+    }
+  ],
+  "history": { "seen_dedupe_keys": [], "seen_apply_urls": [] }
+}
