@@ -32,14 +32,17 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="wrap narrow">
-      <h1 className="brand big">RoleKart</h1>
-      <p className="muted">Fresh openings with live-checked links, a match score, and people to contact.</p>
-      <form className="card form" onSubmit={submit}>
-        <h2>{mode === "signin" ? "Sign in" : "Create an account"}</h2>
+    <main className="wrap">
+      <section className="hero">
+        <span className="wordmark">RoleKart</span>
+        <div className="hero-row"><h1>Sign in</h1></div>
+        <span className="mono">Fresh openings / live-checked links / match score</span>
+      </section>
+      <form className="form" onSubmit={submit}>
+        <h2>{mode === "signin" ? "Welcome back" : "Create an account"}</h2>
         <label>Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label>Password<input type="password" required minLength={8} autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-        {msg && <p className={msg.error ? "error" : "muted"}>{msg.text}</p>}
+        {msg && <p className={msg.error ? "error" : "mono"}>{msg.text}</p>}
         <button className="primary" disabled={busy}>{busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Sign up"}</button>
         <button type="button" className="link" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setMsg(null); }}>
           {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}

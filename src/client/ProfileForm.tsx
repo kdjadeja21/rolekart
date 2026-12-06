@@ -81,7 +81,7 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved: 
   }
 
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="form" onSubmit={submit}>
       <label>Name<input required value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="Adityasinh" /></label>
       <label>Email of the job seeker<input type="email" value={f.person_email} onChange={(e) => set("person_email", e.target.value)} placeholder="name@example.com" /></label>
       <fieldset>

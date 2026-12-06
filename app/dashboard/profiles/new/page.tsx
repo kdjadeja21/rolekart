@@ -7,8 +7,10 @@ export default function NewProfile() {
   const router = useRouter();
   return (
     <>
-      <p><Link href="/dashboard">← Profiles</Link></p>
-      <h1>Add profile</h1>
+      <section className="hero">
+        <Link href="/dashboard" className="mono">← All profiles</Link>
+        <div className="hero-row"><h1>Add profile</h1></div>
+      </section>
       <ProfileForm onSaved={(p) => router.push(`/dashboard/profiles/${p.id}`)} />
     </>
   );

@@ -32,7 +32,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [router]);
 
   if (error) return <main className="wrap"><p className="error">{error}</p></main>;
-  if (email === null) return <main className="wrap"><p className="muted">Loading…</p></main>;
+  if (email === null) return <main className="wrap"><p className="mono" style={{ marginTop: 32 }}>Loading…</p></main>;
   return (
     <>
       <header className="topbar">

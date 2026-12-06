@@ -21,7 +21,7 @@ export default function ProfilePage() {
   const onFinished = useCallback(() => setReloadKey((k) => k + 1), []);
 
   if (error) return <p className="error">{error} <Link href="/dashboard">Back</Link></p>;
-  if (!p) return <p className="muted">Loading…</p>;
+  if (!p) return <p className="mono">Loading…</p>;
   const meta = [p.role_types.map((r) => ROLE_LABELS[r] ?? r).join(", "), p.experience_level, p.locations.join(" + ")].filter(Boolean).join(" / ");
   return (
     <>
