@@ -229,7 +229,7 @@ export async function createProfile(
       }
       if (idempotencyKey) {
         await q.query(
-          "insert into public.idempotency_keys (user_id, key, status_code, body) values ($1, $2, $3, $4::jsonb)",
+          "insert into public.idempotency_keys (user_id, key, status_code, body) values ($1, $2, $3, $4::text::jsonb)",
           [user.id, idempotencyKey, res.status, json(res.body)],
         );
       }

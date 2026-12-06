@@ -86,3 +86,14 @@ Approved by the owner at 23:46 IST on 5 Dec 2026 as part of the overnight end-to
 
 User-API writes pass arrays as JSON text (`json()`), then expand them with `jsonb_array_elements_text`. That works on PGlite, which binds parameters as text. On Vercel, postgres.js can present the same value as a jsonb string scalar, and Postgres then errors with `cannot extract elements from a scalar` (HTTP 500 on `POST /profiles`). The SQL now casts `$n::text::jsonb` first, which accepts either wire form. Found while signing in as the temporary test user against the PR #9 preview.
 
+
+
+## 6 Dec 2026: Bind JSON parameters as text, and make the tests behave like postgres.js (hotfix)
+
+The first real Run now failed: every `POST /results` returned 500. postgres.js serialises any parameter the server types as `json` or `jsonb` with `JSON.stringify`. The API passed JSON text (`json(...)`) for `$n::jsonb`, so Postgres received a JSON string and `jsonb_array_elements_text` failed with "cannot extract elements from a scalar". The same mistake silently stored `runs.stats`, `rolekart.run_batches.response`, and `matches.skill_gap` as JSON strings. PGlite hands strings through unchanged, so every test passed.
+
+- **Rule:** never bind `$n::jsonb`. Bind `$n::text::jsonb`, which works on every driver. `test/postgresjs-params.test.ts` fails the build if plain `$n::jsonb` appears in `src/server`.
+- **Tests now match production.** `test/helpers/pg.ts` binds with postgres.js's serializers for json and jsonb, so any new `::jsonb` mistake fails in the normal suite. The new test replays a Worker-shaped sweep batch, a match batch, status stats, and context reads, and asserts the stored jsonb types.
+- **Errors are visible.** Agent routes log `message` (300 characters) and the SQLSTATE `code` for a 500, never bodies or headers, and return `{"error":"internal_error"}` instead of an empty 500. Before, the log held only a minified class name.
+- **Repair migration** `20261206105500_repair_double_encoded_jsonb.sql` converts string-scalar jsonb back to objects. It is idempotent.
+- **Failed runs are not resurrected.** The sweep that hit this stays `failed` (see 5 Dec: failed sweeps are not reused). The Worker's 16 held jobs were not stored.

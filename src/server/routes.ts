@@ -41,13 +41,19 @@ export async function logged(route: "context" | "status" | "results", runId: str
     console.log(JSON.stringify(line));
     return res;
   } catch (err) {
+    // Log the real failure (the minified class name alone, e.g. "hb", is useless). Postgres errors
+    // carry a SQLSTATE `code`. Never log request bodies or headers.
+    const e = err as { name?: string; message?: string; code?: string };
     console.log(JSON.stringify({
       ...base,
       status: 500,
       ms: Date.now() - t0,
-      error: err instanceof Error ? err.name : "error",
+      error: e?.name ?? "error",
+      message: String(e?.message ?? err).slice(0, 300),
+      ...(e?.code ? { code: String(e.code) } : {}),
     }));
-    throw err;
+    // A JSON body, not an empty 500, so the Worker can tell a server fault from a bad request.
+    return Response.json({ error: "internal_error" }, { status: 500 });
   }
 }
 

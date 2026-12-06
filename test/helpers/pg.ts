@@ -49,8 +49,13 @@ export async function makeDb(): Promise<TestDb> {
     const sql = readFileSync(join(dir, f), "utf8").replace(/^create extension.*$/gim, "");
     await pg.exec(sql);
   }
+  // Production uses postgres.js, which JSON.stringify()s every parameter whose server-inferred type
+  // is json/jsonb, strings included. PGlite passes strings through untouched, which hid the
+  // "$n::jsonb with a JSON-text param becomes a jsonb string" bug from every test. Match postgres.js.
+  const postgresJsSerializers = { 114: JSON.stringify, 3802: JSON.stringify };
   const wrap = (q: { query: PGlite["query"] }): Queryable => ({
-    query: async <T extends Row>(text: string, params: unknown[] = []) => (await q.query<T>(text, params)).rows,
+    query: async <T extends Row>(text: string, params: unknown[] = []) =>
+      (await q.query<T>(text, params, { serializers: postgresJsSerializers })).rows,
   });
   const base = wrap(pg);
   return {

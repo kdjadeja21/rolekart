@@ -175,3 +175,10 @@ If you want to keep the Auth user but drop only its app data:
 delete from public.users where email = 'test@rolekart.test';
 ```
 
+## Re-running a failed sweep or segment
+
+`rolekart.trigger_sweep_now` returns `already_failed` for a sweep that failed today and does not queue another. This is deliberate: its result batches are recorded, and a rerun could be rejected as a changed batch. Choices:
+
+- **Same day, one profile:** `select rolekart.trigger_run_now('<profile_id>')` after the active on-demand run ends. The run uses `fallback_search`, because the segment's sweep failed, and the Worker searches for that profile alone.
+- **Shared sweep for the segment:** the next local day, `trigger_sweep_now` or the Monday, Wednesday, Friday tick creates a fresh sweep, because there is one sweep per segment per local date.
+- To force a same-day sweep, delete the failed sweep row first. That is destructive, so ask the owner. Its batches cascade with it.
