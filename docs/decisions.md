@@ -81,3 +81,8 @@ Approved by the owner at 23:46 IST on 5 Dec 2026 as part of the overnight end-to
 - **Run now polls.** After `POST /runs` the page polls `GET /runs/{id}` every 10 seconds while the run is queued, dispatched, or running, and reloads matches when it finishes. With `in_flight_cap = 1` a segment run takes two dispatches (sweep, then match), so the page explains which step it is waiting on.
 - **Untrusted links.** Apply, company, contact, and evidence links come from the Worker. The dashboard renders them only when they parse as `http:` or `https:`, with `rel="noopener noreferrer nofollow"`. React escapes all text.
 - **Link re-check before publish is deferred.** The sweep already checks links. Matches whose link is not `ok` show a "may be closed" note, as the spec allows for blocked or unverified links. A server-side HEAD/GET re-check at publish time is a follow-up.
+
+## 6 Dec 2026: JSON array params on postgres.js
+
+User-API writes pass arrays as JSON text (`json()`), then expand them with `jsonb_array_elements_text`. That works on PGlite, which binds parameters as text. On Vercel, postgres.js can present the same value as a jsonb string scalar, and Postgres then errors with `cannot extract elements from a scalar` (HTTP 500 on `POST /profiles`). The SQL now casts `$n::text::jsonb` first, which accepts either wire form. Found while signing in as the temporary test user against the PR #9 preview.
+

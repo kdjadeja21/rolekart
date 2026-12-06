@@ -158,3 +158,20 @@ curl -s -o /dev/null -w "%{http_code}\n" https://rolekart.vercel.app/profiles   
 Logs: one line per request, `{"msg":"user_request","route":"profiles.create","method":"POST","status":201,"ms":42}`. Errors log `user_request_error` with the message only.
 
 An on-demand run from the dashboard is `POST /runs`. It queues missing segment sweeps and the `on_demand` run, then calls `rolekart.dispatch_queued_runs()` once. With `in_flight_cap = 1`, the sweep goes first and the `on_demand` run is dispatched by a later cron tick (up to 15 minutes) after the sweep finishes. Check progress with `GET /runs/{id}` (its `sweeps` array shows the shared sweep status).
+
+## Temporary test login (delete after testing)
+
+Created 6 Dec 2026, 10:24 IST (`Asia/Calcutta`), for checking the Phase 1/2 preview against production Auth. Email: `test@rolekart.test`. The password is not stored in the repo. Confirm email was set in SQL so the default mailer was not used.
+
+To remove the account and any profiles or runs it created (foreign keys on `auth.identities`, `auth.sessions`, and `public.users` cascade, and `public.profiles` cascade from `public.users`):
+
+```sql
+delete from auth.users where email = 'test@rolekart.test';
+```
+
+If you want to keep the Auth user but drop only its app data:
+
+```sql
+delete from public.users where email = 'test@rolekart.test';
+```
+
