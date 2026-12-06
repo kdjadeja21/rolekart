@@ -4,6 +4,10 @@ Notable changes to this repository, by merge date in IST (`Asia/Calcutta`).
 
 ## Unreleased
 
+- Fix `POST /profiles` (and other user-API array fields) on postgres.js: JSON-text parameters are cast `$n::text::jsonb` before `jsonb_array_elements_text`. Without that, the live driver can present the value as a jsonb string scalar and the handler returns 500 `cannot extract elements from a scalar`. PGlite tests were already passing because they bind parameters as text.
+- Temporary test login `test@rolekart.test` in production Auth, to be deleted after testing. Deletion SQL is in `docs/operations.md`. No password is stored in the repo.
+- Phase 2 minimal dashboard (PR "Phase 2 dashboard", stacked on the user API PR). `/login` (email and password through Supabase Auth), `/dashboard` (profile list), `/dashboard/profiles/new` and edit (409 shows a link to the existing profile; creates send an `Idempotency-Key`), and `/dashboard/profiles/{id}` with Run now, live run status (polls every 10 s), and matches with NEW and Trending tags, active contacts only, and Mark seen. Bot-supplied links render only when they are `http(s)`.
+
 - Fix `POST /profiles` (and other user-API array fields) on postgres.js: JSON-text parameters are cast `$n::text::jsonb` before `jsonb_array_elements_text`. Without that, the live driver can present the value as a jsonb string scalar and the handler returns 500.
 - Phase 1 user API (PR "Phase 1 user API"). Supabase Auth access tokens verified in each route handler (ES256, local JWKS check). `GET /me` (creates the `users` row on first call), `POST /profiles` (server `identity_key`, 409 `profile_exists`, `Idempotency-Key` replay), `GET /profiles`, `GET`/`PATCH /profiles/{id}`, `POST /runs` (on-demand, 202 / 409 `run_in_progress` / 429 `on_demand_limit_reached`), `GET /runs/{id}`, `GET /profiles/{id}/runs`, `GET /profiles/{id}/matches` (NEW tags, active contacts only, filters, cursor), `POST /matches/{id}/seen`, `GET /profiles/{id}/usage`. Queries run as the `authenticated` role with the caller's claims, so RLS enforces ownership. No migration.
 

@@ -136,6 +136,17 @@ For a live API check of the database path, `GET /agent/runs/<non-fixture-uuid>/c
 
 **Pooler host `aws-0-...` and "tenant not found".** That index was guessed from the region. Use the host from Connect. For this project it has been `aws-1-ap-south-1.pooler.supabase.com`.
 
+## Supabase Auth settings for the dashboard
+
+The Supabase connector cannot change these. Set them once in the dashboard: Authentication, then URL Configuration.
+
+| Setting | Value |
+| --- | --- |
+| Site URL | `https://rolekart.vercel.app` |
+| Redirect URLs | `https://rolekart.vercel.app/**`, `https://rolekart-*-kdjadeja209.vercel.app/**` (previews), `http://localhost:3000/**` |
+
+Sign-up sends a confirmation email through the default Supabase mailer, which has a low hourly limit. For a quick first sign-in you can turn off Authentication, then Sign In / Providers, then Email, then "Confirm email". Turn it back on before inviting anyone else. Email and password sign-in is already enabled. Anonymous sign-ins stay off; the API rejects anonymous tokens anyway.
+
 ## User API quick checks
 
 All user endpoints need `Authorization: Bearer <Supabase access token>`. Without it they return `401 {"error":"unauthorized"}` and never touch the database:
@@ -147,6 +158,22 @@ curl -s -o /dev/null -w "%{http_code}\n" https://rolekart.vercel.app/profiles   
 Logs: one line per request, `{"msg":"user_request","route":"profiles.create","method":"POST","status":201,"ms":42}`. Errors log `user_request_error` with the message only.
 
 An on-demand run from the dashboard is `POST /runs`. It queues missing segment sweeps and the `on_demand` run, then calls `rolekart.dispatch_queued_runs()` once. With `in_flight_cap = 1`, the sweep goes first and the `on_demand` run is dispatched by a later cron tick (up to 15 minutes) after the sweep finishes. Check progress with `GET /runs/{id}` (its `sweeps` array shows the shared sweep status).
+
+## Temporary test login (delete after testing)
+
+Created 6 Dec 2026, 10:24 IST (`Asia/Calcutta`), for checking the Phase 1/2 preview against production Auth. Email: `test@rolekart.test`. The password is not stored in the repo. Confirm email was set in SQL so the default mailer was not used.
+
+To remove the account and any profiles or runs it created (foreign keys on `auth.identities`, `auth.sessions`, and `public.users` cascade, and `public.profiles` cascade from `public.users`):
+
+```sql
+delete from auth.users where email = 'test@rolekart.test';
+```
+
+If you want to keep the Auth user but drop only its app data:
+
+```sql
+delete from public.users where email = 'test@rolekart.test';
+```
 
 ## Re-running a failed sweep or segment
 

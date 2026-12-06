@@ -31,8 +31,10 @@ Goal approved at 23:46 IST: by about 07:00 IST the owner can log in, add a profi
 | Item | State |
 | --- | --- |
 | User API: auth, profiles (409, Idempotency-Key), PATCH, POST /runs, runs, matches, seen, usage | In review. No migration needed. Tests in `test/user-api.test.ts`. |
-| Dashboard: login, profiles, Run now, matches | Not started in this PR. |
+| Dashboard: login, profiles, Run now, matches | In review (stacked PR). |
 | Supabase Auth URL settings (Site URL, redirect URLs) | Needs the owner in the Supabase dashboard. See operations. |
+
+Link re-check at publish time is deferred. The dashboard shows a "may be closed" note on links that are not `ok`.
 
 ## Incident: results 500 (6 Dec 2026)
 

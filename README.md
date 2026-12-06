@@ -7,7 +7,7 @@ This repository is the RoleKart backend: the database, the scheduler, the API th
 ## How the pieces fit
 
 - **Supabase** (`ap-south-1`, project `rolekart`) holds Postgres, Auth, Vault, and the `dispatch-runs` Edge Function. All scheduling uses `pg_cron` and `pg_net`. There is no Vercel Cron job. `pg_cron` ticks and dispatches queued runs. `pg_net` invokes `dispatch-runs`, which signs a webhook and POSTs it to the Worker.
-- **Vercel** (Hobby, region `bom1`) hosts the Next.js agent API at https://rolekart.vercel.app. The project is linked to this GitHub repo, so production deploys automatically from `main`. The dashboard is not built yet. `app/page.tsx` is a placeholder until Phase 2.
+- **Vercel** (Hobby, region `bom1`) hosts the Next.js agent API at https://rolekart.vercel.app. The project is linked to this GitHub repo, so production deploys automatically from `main`. The minimal dashboard is at https://rolekart.vercel.app/dashboard (sign in at `/login`).
 - **RoleKart Worker** is a stateless webhook bot. It receives a signed run payload, reads context from the API, and posts status and results back. It never talks to the database directly.
 
 The backend is the source of truth. [docs/backend-design.md](docs/backend-design.md) is the contract.
@@ -16,6 +16,7 @@ The backend is the source of truth. [docs/backend-design.md](docs/backend-design
 
 - `app/agent/runs/[id]/`: Next.js route handlers for `context`, `status`, and `results`
 - `app/me`, `app/profiles`, `app/runs`, `app/matches`: user API route handlers (Supabase Auth bearer)
+- `app/login`, `app/dashboard`, `src/client/`: the dashboard (sign-in, profiles, Run now, matches)
 - `src/server/`: agent logic, bot auth, user API (`user-api.ts`, `user-auth.ts`, `user-routes.ts`), Postgres client, mock mode
 - `src/contract/`: frozen result schema v1.1 and context shapes
 - `supabase/migrations/`: schema, scheduling functions, cron jobs, `in_flight_cap`

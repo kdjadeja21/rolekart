@@ -12,6 +12,8 @@ RoleKart's backend owns state, scheduling, validation, and delivery to the dashb
 
 **Vercel Next.js API.** Route handlers under `app/agent/runs/[id]/` expose `GET /context`, `POST /status`, and `POST /results`. Production is https://rolekart.vercel.app, region `bom1`, auto-deployed from `main`.
 
+**Dashboard.** Client pages at `/login`, `/dashboard`, `/dashboard/profiles/new`, and `/dashboard/profiles/{id}`. Sign-in is Supabase Auth (email and password) with the publishable key. The browser sends its access token to the user API. Code is in `app/login`, `app/dashboard`, and `src/client/`.
+
 **User API.** Route handlers at `/me`, `/profiles`, `/profiles/{id}` (plus `/runs`, `/matches`, `/usage` below it), `/runs`, `/runs/{id}`, and `/matches/{id}/seen`. They verify the Supabase Auth access token (ES256, JWKS) and call `src/server/user-api.ts`, which runs each request as the Postgres role `authenticated` with the caller's claims, so RLS decides visibility. `POST /runs` calls `rolekart.trigger_run_now` and then kicks `rolekart.dispatch_queued_runs()` once.
 
 **RoleKart Worker.** Receives the webhook, calls the API with the run token, and posts results. It has no durable RoleKart state of its own.

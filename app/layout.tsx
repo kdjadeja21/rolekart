@@ -1,4 +1,6 @@
-export const metadata = { title: "RoleKart" };
+import "./globals.css";
+
+export const metadata = { title: "RoleKart", description: "Your personal job scout" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
