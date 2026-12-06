@@ -1,3 +1,18 @@
+@layer theme, legacy, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --color-canvas: #f4f6fa;
+  --color-line: #e3e7ee;
+  --color-accent: #4338ca;
+  --color-accent-hover: #3730a3;
+  --color-ink: #0f172a;
+  --color-subtle: #475569;
+}
+
+@layer legacy {
 :root { --fg: #14161a; --muted: #636b76; --line: #e3e6ea; --bg: #f7f8fa; --card: #fff; --accent: #2f5bea; --ok: #1d8a4e; --warn: #b26a00; --err: #c0362c; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
@@ -40,3 +55,4 @@ button.link { border: none; background: none; color: var(--accent); padding: 0; 
 .contacts ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
 .status { margin-top: 0.5rem; } .s-succeeded strong { color: var(--ok); } .s-failed strong, .s-timed_out strong { color: var(--err); }
 @media (max-width: 600px) { .grid2 { grid-template-columns: 1fr; } }
+}
