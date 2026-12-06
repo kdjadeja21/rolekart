@@ -100,7 +100,7 @@ export async function getContext(db: Queryable, runId: string, now: Date): Promi
           `select id, company_id, name, last_checked_at, status,
                   (status <> 'active' or last_checked_at < $2::timestamptz - make_interval(days => $3::int)) as refresh
              from public.contacts
-            where company_id = any (array(select jsonb_array_elements_text($1::jsonb)::uuid))
+            where company_id = any (array(select jsonb_array_elements_text($1::text::jsonb)::uuid))
             order by name`,
           [json(companies.map((c) => c.id)), now.toISOString(), cfg.contact_refresh_days],
         )
@@ -161,7 +161,7 @@ export async function getContext(db: Queryable, runId: string, now: Date): Promi
           `select company_id, name, title, role_kind, linkedin_url, x_handle, evidence_url, confidence
              from public.contacts
             where status = 'active'
-              and company_id = any (array(select jsonb_array_elements_text($1::jsonb)::uuid))
+              and company_id = any (array(select jsonb_array_elements_text($1::text::jsonb)::uuid))
             order by confidence, name`,
           [json([...new Set(jobs.map((j) => j.company_id))])],
         )
@@ -258,7 +258,7 @@ export async function postStatus(db: Db, runId: string, raw: unknown, now: Date)
               started_at = coalesce(started_at, dispatched_at, $3::timestamptz),
               duration_ms = (extract(epoch from ($3::timestamptz - coalesce(started_at, dispatched_at, $3::timestamptz))) * 1000)::int,
               tool_calls = $4, pages_fetched = $5, usage_units = $6, cost_estimate = $7,
-              stats = $8::jsonb, error_code = $9, error_message = $10, schema_version = '1.1'
+              stats = $8::text::jsonb, error_code = $9, error_message = $10, schema_version = '1.1'
         where id = $1`,
       [
         runId,
@@ -388,7 +388,7 @@ async function upsertJob(
                                    pay_max, pay_currency, pay_period, deadline, apply_url, canonical_url, source,
                                    source_job_id, posted_at, link_status, link_checked_at, dedupe_key,
                                    first_seen_at, last_seen_at, last_sweep_id)
-     values ($1, $2, $3, $4, coalesce(array(select jsonb_array_elements_text($5::jsonb)), '{}'), $6, $7, $8, $9, $10,
+     values ($1, $2, $3, $4, coalesce(array(select jsonb_array_elements_text($5::text::jsonb)), '{}'), $6, $7, $8, $9, $10,
              $11, $12::date, $13, $14, $15, $16, $17::timestamptz, $18, $19::timestamptz, $20,
              $21::timestamptz, $21::timestamptz, $22)
      on conflict (dedupe_key) do update set
@@ -511,9 +511,9 @@ async function storeMatch(
     `insert into public.matches (profile_id, job_id, run_id, status, match_pct, why, matched_skills, missing_skills,
                                  is_trending, trend_reason, skill_gap, is_new)
      values ($1, $2, $3, 'held', $4, $5,
-             coalesce(array(select jsonb_array_elements_text($6::jsonb)), '{}'),
-             coalesce(array(select jsonb_array_elements_text($7::jsonb)), '{}'),
-             $8, $9, $10::jsonb, true)
+             coalesce(array(select jsonb_array_elements_text($6::text::jsonb)), '{}'),
+             coalesce(array(select jsonb_array_elements_text($7::text::jsonb)), '{}'),
+             $8, $9, $10::text::jsonb, true)
      on conflict (profile_id, job_id) do nothing
      returning id`,
     [
@@ -581,7 +581,7 @@ export async function postResults(db: Db, runId: string, rawText: string, now: D
       if (body.profile_insights?.skills?.length) {
         await q.query(
           `update public.profiles
-              set stack_extracted = coalesce(stack_extracted, '{}'::jsonb) || jsonb_build_object('skills', $2::jsonb)
+              set stack_extracted = coalesce(stack_extracted, '{}'::jsonb) || jsonb_build_object('skills', $2::text::jsonb)
             where id = $1`,
           [run.profile_id, json(body.profile_insights.skills)],
         );
@@ -600,13 +600,13 @@ export async function postResults(db: Db, runId: string, rawText: string, now: D
     }
 
     await q.query(
-      `insert into rolekart.run_batches (run_id, seq, body_hash, response) values ($1, $2, $3, $4::jsonb)`,
+      `insert into rolekart.run_batches (run_id, seq, body_hash, response) values ($1, $2, $3, $4::text::jsonb)`,
       [runId, body.batch.seq, hash, json(response)],
     );
     await q.query(
       `update public.runs
           set last_heartbeat_at = $2::timestamptz,
-              stats = coalesce(stats, '{}'::jsonb) || coalesce($3::jsonb, '{}'::jsonb)
+              stats = coalesce(stats, '{}'::jsonb) || coalesce($3::text::jsonb, '{}'::jsonb)
         where id = $1`,
       [runId, t, body.summary ? json({ summary: body.summary }) : null],
     );

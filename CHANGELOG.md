@@ -4,6 +4,8 @@ Notable changes to this repository, by merge date in IST (`Asia/Calcutta`).
 
 ## Unreleased
 
+- Hotfix `fix/results-500`: `POST /agent/runs/{id}/results` returned 500 on every batch in production (sweep `1efd7327`, 6 Dec 2026, 10:38 IST). postgres.js JSON-encodes every parameter the server types as `jsonb`, so the JSON text the API bound as `$n::jsonb` was stored as a jsonb string and `jsonb_array_elements_text` failed. All such parameters now bind as `$n::text::jsonb` (`agent.ts`). Agent routes now log the real error message and SQLSTATE and return a JSON 500 body. The test driver now binds like postgres.js, a static test forbids plain `$n::jsonb`, and migration `repair_double_encoded_jsonb` repairs rows already written as strings (for example `runs.stats` of the failed sweep). Not applied to the live project yet.
+
 ## 5 Dec 2026
 
 - [PR #6](https://github.com/kdjadeja21/rolekart/pull/6), merged 23:36 IST. Project docs: README refresh, `docs/architecture.md`, `docs/decisions.md`, `docs/status.md`, `docs/operations.md`, this changelog, and `CONTRIBUTING.md`. Reconcile `docs/phase0-runbook.md` with the live setup.
