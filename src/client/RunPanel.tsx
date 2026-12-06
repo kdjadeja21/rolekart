@@ -1,9 +1,5 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cn } from "../lib/utils.ts";
-import { Button } from "../ui/button.tsx";
-import { Card } from "../ui/card.tsx";
-import { Skeleton } from "../ui/skeleton.tsx";
 import { ApiError, api } from "./api.ts";
 
 interface Run {
@@ -18,37 +14,21 @@ interface Run {
   sweeps?: { segment_key: string; status: string }[];
 }
 const ACTIVE = new Set(["queued", "dispatched", "running"]);
-const fmt = (s: string) => new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+const fmt = (s: string | null) =>
+  s ? new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
 
-type Tone = "idle" | "progress" | "success" | "failed";
-
-function summarize(run: Run | null): { tone: Tone; headline: string; detail: string | null } {
-  if (!run) return { tone: "idle", headline: "No runs yet", detail: null };
-  if (ACTIVE.has(run.status)) {
-    const waitingOnGroup = run.status === "queued" && run.sweeps?.some((s) => ACTIVE.has(s.status));
-    const detail =
-      run.status === "running" ? "The worker is searching and scoring jobs."
-      : run.status === "dispatched" ? "Sent to the worker. Waiting for it to start."
-      : waitingOnGroup ? "The shared search for this profile's group runs first."
-      : "Waiting for a free worker slot.";
-    return { tone: "progress", headline: "Run in progress", detail };
-  }
-  if (run.status === "succeeded") {
-    return { tone: "success", headline: `succeeded · ${run.published} new match${run.published === 1 ? "" : "es"}`, detail: null };
-  }
-  return { tone: "failed", headline: `${run.status.replace(/_/g, " ")}${run.error_code ? ` · ${run.error_code}` : ""}`, detail: "This run did not finish. No matches were lost; try again." };
+function describe(run: Run): string {
+  const waiting = run.sweeps?.some((s) => ACTIVE.has(s.status));
+  if (run.status === "queued" && waiting) return "Queued. The shared job search for this profile's group runs first.";
+  if (run.status === "queued") return "Queued. Waiting for a free Worker slot.";
+  if (run.status === "dispatched") return "Sent to the Worker. Waiting for it to start.";
+  if (run.status === "running") return "The Worker is searching and scoring jobs.";
+  if (run.status === "succeeded") return `Finished. ${run.published} new match${run.published === 1 ? "" : "es"} published.`;
+  return `Did not finish (${run.status}${run.error_code ? `: ${run.error_code}` : ""}).`;
 }
-
-const DOT: Record<Tone, string> = {
-  idle: "bg-slate-400",
-  progress: "bg-amber-500 animate-pulse",
-  success: "bg-green-600",
-  failed: "bg-red-600",
-};
 
 export function RunPanel({ profileId, active, onFinished }: { profileId: string; active: boolean; onFinished: () => void }) {
   const [run, setRun] = useState<Run | null>(null);
-  const [loaded, setLoaded] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const wasActive = useRef(false);
@@ -61,13 +41,10 @@ export function RunPanel({ profileId, active, onFinished }: { profileId: string;
   }, [onFinished]);
 
   useEffect(() => {
-    api<{ items: Run[] }>(`/profiles/${profileId}/runs`)
-      .then(async (r) => {
-        const latest = r.items.find((x) => x.run_type === "on_demand") ?? r.items[0];
-        if (latest) await refresh(latest.id).catch(() => {});
-      })
-      .catch(() => {})
-      .finally(() => setLoaded(true));
+    api<{ items: Run[] }>(`/profiles/${profileId}/runs`).then((r) => {
+      const latest = r.items.find((x) => x.run_type === "on_demand") ?? r.items[0];
+      if (latest) refresh(latest.id).catch(() => {});
+    }).catch(() => {});
   }, [profileId, refresh]);
 
   useEffect(() => {
@@ -100,39 +77,23 @@ export function RunPanel({ profileId, active, onFinished }: { profileId: string;
   }
 
   const running = run ? ACTIVE.has(run.status) : false;
-  const { tone, headline, detail } = summarize(run);
-
-  if (!loaded) {
-    return (
-      <Card className="space-y-3" aria-busy="true" aria-label="Loading run status">
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="h-4 w-56" />
-        <Skeleton className="h-11 w-full rounded-xl" />
-      </Card>
-    );
-  }
-
   return (
-    <Card className="space-y-3">
-      <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-slate-600">Run</h2>
-      <div role="status" aria-live="polite" className="space-y-1">
-        <p className="m-0 flex items-center gap-2 text-sm font-semibold text-ink">
-          <span aria-hidden="true" className={cn("inline-block size-2.5 shrink-0 rounded-full", DOT[tone])} />
-          {headline}
-        </p>
-        {detail && <p className={cn("m-0 text-sm", tone === "failed" ? "text-red-800" : "text-slate-600")}>{detail}</p>}
-        {run && (
-          <p className="m-0 text-xs text-slate-600">
-            Started {fmt(run.created_at)}
-            {run.finished_at ? ` · Finished ${fmt(run.finished_at)}` : ""}
-          </p>
-        )}
+    <section className="runblock">
+      <div className="row">
+        <div>
+          <h3>Run now</h3>
+          <p>Searches now instead of waiting for the overnight run. Results usually take 20 to 60 minutes.</p>
+        </div>
+        <button className="btn-ink" onClick={runNow} disabled={busy || running || !active}>
+          {running ? "Running…" : busy ? "Starting…" : "Run now"}
+        </button>
       </div>
-      <Button block onClick={runNow} disabled={busy || running || !active}>
-        {running ? "Running…" : busy ? "Starting…" : "Run now"}
-      </Button>
-      {msg && <p role="alert" className="m-0 text-sm text-amber-900">{msg}</p>}
-      <p className="m-0 text-xs text-slate-600">Searches now instead of waiting for the overnight run. Runs take about 20 to 60 minutes.</p>
-    </Card>
+      {run && (
+        <p className={`status s-${run.status}`}>
+          <strong>{run.status}</strong> · {describe(run)} <span className="mono">Started {fmt(run.created_at)}{run.finished_at ? `, finished ${fmt(run.finished_at)}` : ""}</span>
+        </p>
+      )}
+      {msg && <p>{msg}</p>}
+    </section>
   );
 }

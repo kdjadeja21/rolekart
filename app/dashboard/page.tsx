@@ -12,20 +12,22 @@ export default function Dashboard() {
   }, []);
   return (
     <>
-      <div className="row">
-        <h1>Profiles</h1>
-        <Link className="button primary" href="/dashboard/profiles/new">Add profile</Link>
-      </div>
+      <section className="hero">
+        <div className="hero-row" style={{ marginTop: 0 }}>
+          <h1>Profiles</h1>
+          <Link className="button primary" href="/dashboard/profiles/new">Add profile</Link>
+        </div>
+      </section>
       {error && <p className="error">{error}</p>}
-      {items === null && !error && <p className="muted">Loading…</p>}
-      {items?.length === 0 && <p className="card muted">No profiles yet. Add the person you are searching for.</p>}
-      <div className="cards">
+      {items === null && !error && <p className="mono">Loading…</p>}
+      {items?.length === 0 && <p className="plist-empty">No profiles yet. Add the person you are searching for.</p>}
+      <div className="plist">
         {items?.map((p) => (
-          <Link key={p.id} href={`/dashboard/profiles/${p.id}`} className="card profile">
-            <h3>{p.name} {!p.is_active && <span className="badge">Paused</span>}</h3>
-            <p className="muted small">{p.role_types.map((r) => ROLE_LABELS[r] ?? r).join(", ")} · {p.locations.join(", ")}</p>
-            <p className="small">{p.skills.slice(0, 6).join(", ") || "No skills yet"}</p>
-            <p className="small muted">{p.search_mode === "segment" ? "Shared search" : "Own search (no group)"}</p>
+          <Link key={p.id} href={`/dashboard/profiles/${p.id}`} className="plist-row">
+            <h3 className="plist-name">{p.name}</h3>
+            <p className="mono">{[p.role_types.map((r) => ROLE_LABELS[r] ?? r).join(", "), p.locations.join(" + ")].join(" / ")}{!p.is_active ? " / Paused" : ""}</p>
+            <p>{p.skills.slice(0, 6).join(", ") || "No skills yet"}</p>
+            <p className="mono">{p.search_mode === "segment" ? "Shared search" : "Own search"} →</p>
           </Link>
         ))}
       </div>
