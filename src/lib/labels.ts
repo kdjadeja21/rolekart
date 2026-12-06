@@ -43,3 +43,9 @@ export function matchesEmptyCopy(onlyNew: boolean): string {
     ? "You're all caught up. No new matches right now."
     : "No matches yet. Press Run now, or wait for the next overnight run.";
 }
+
+/** Read-only schedule line for the profile page. */
+export function formatOvernightSchedule(runDays: number[], resultsReadyBy: string): string {
+  const days = runDays.map((d) => DAY_LABELS[d - 1]).filter(Boolean).join(", ");
+  return `Runs ${days} overnight; results by ${resultsReadyBy}`;
+}

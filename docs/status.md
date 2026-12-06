@@ -1,6 +1,6 @@
 # Status
 
-As of 6 Dec 2026, 12:00 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
+As of 6 Dec 2026, 12:07 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
 
 Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freeze the contract, hand-fire a mock sweep and match, then run 10 seed profiles overnight and confirm shared sweeps and a 07:00 finish. The database schema, agent API, and `pg_cron` scheduler from later phases already live in this repo so that test can run for real.
 
@@ -31,7 +31,7 @@ Goal approved at 23:46 IST on 5 Dec: the owner can log in, add a profile, press 
 | Item | State |
 | --- | --- |
 | User API: auth, profiles (409, Idempotency-Key), PATCH, POST /runs, runs, matches, seen, usage | Done. [PR #8](https://github.com/kdjadeja21/rolekart/pull/8), merged 10:55 IST. Tests in `test/user-api.test.ts`. No migration. |
-| Dashboard: login, profiles, Run now, matches | Done. [PR #9](https://github.com/kdjadeja21/rolekart/pull/9), merged 10:56 IST. Editorial redesign in [PR #11](https://github.com/kdjadeja21/rolekart/pull/11) and [PR #12](https://github.com/kdjadeja21/rolekart/pull/12). Polish (typography, empty states, loading, failed-run styling, drop leftover Tailwind) is in the `fix/editorial-polish` PR. |
+| Dashboard: login, profiles, Run now, matches | Done. [PR #9](https://github.com/kdjadeja21/rolekart/pull/9), merged 10:56 IST. Editorial redesign in [PR #11](https://github.com/kdjadeja21/rolekart/pull/11) and [PR #12](https://github.com/kdjadeja21/rolekart/pull/12). Polish (typography, empty states, loading, failed-run styling, drop leftover Tailwind) merged in [PR #13](https://github.com/kdjadeja21/rolekart/pull/13) at 11:52 IST. The add and edit forms no longer expose overnight run days or the results-ready-by time; the profile page shows the schedule as read-only text. That change is in the `feat/hide-schedule-controls` PR. |
 | Supabase Auth URL settings (Site URL, redirect URLs) | Production login works with the test account. Confirm Site URL `https://rolekart.vercel.app` and the redirect URLs in the Supabase dashboard still match [operations.md](operations.md). |
 
 Link re-check at publish time is deferred. The dashboard shows a "may be closed" note on links that are not `ok`.
@@ -51,3 +51,5 @@ These are not Phase 0 work. They come from later sections of the design, or were
 - **`postgres.js` 4.x.** The API stays on 3.4.10, which matches current Supabase serverless docs.
 - **Advisor INFO on unused indexes** in an empty database. Leave them. They are for the seeded overnight run.
 - **Raising `in_flight_cap`** above 1, until the Worker can take more than one job at a time.
+- **Google sign-in via Clerk.** Decided 6 Dec 2026 as future scope. No Clerk code yet. Sign-in stays email and password through Supabase Auth.
+- **Ignore `run_days` and `results_ready_by` on the user API** so a direct `POST`/`PATCH /profiles` cannot change the product-controlled schedule. The dashboard already omits those fields.
