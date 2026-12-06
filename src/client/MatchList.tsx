@@ -14,6 +14,7 @@ interface Match {
 
 const xUrl = (h: string | null) => (h ? `https://x.com/${h.replace(/^@/, "")}` : undefined);
 
+const PAGE_SIZE = 20;
 const URGENT_DAYS = 7;
 function isUrgent(deadline: string | null): boolean {
   if (!deadline) return false;
@@ -23,24 +24,49 @@ function isUrgent(deadline: string | null): boolean {
 
 export function MatchList({ profileId, reloadKey }: { profileId: string; reloadKey: number }) {
   const [items, setItems] = useState<Match[] | null>(null);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const [pageCursors, setPageCursors] = useState<(string | null)[]>([null]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const [onlyNew, setOnlyNew] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (more?: string) => {
-    const qs = new URLSearchParams({ limit: "20" });
+  const load = useCallback(async (cursor: string | null) => {
+    const qs = new URLSearchParams({ limit: String(PAGE_SIZE) });
     if (onlyNew) qs.set("is_new", "true");
-    if (more) qs.set("cursor", more);
+    if (cursor) qs.set("cursor", cursor);
+    setLoading(true);
     try {
       const r = await api<{ items: Match[]; next_cursor: string | null }>(`/profiles/${profileId}/matches?${qs}`);
-      setItems((old) => (more && old ? [...old, ...r.items] : r.items));
-      setCursor(r.next_cursor);
+      setItems(r.items);
+      setNextCursor(r.next_cursor);
+      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load matches");
+    } finally {
+      setLoading(false);
     }
   }, [profileId, onlyNew]);
 
-  useEffect(() => { load(); }, [load, reloadKey]);
+  useEffect(() => {
+    setPage(0);
+    setPageCursors([null]);
+    load(null);
+  }, [load, reloadKey]);
+
+  function goTo(target: number, cursor: string | null) {
+    setPage(target);
+    load(cursor);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function older() {
+    if (!nextCursor) return;
+    setPageCursors((c) => [...c.slice(0, page + 1), nextCursor]);
+    goTo(page + 1, nextCursor);
+  }
+  function newer() {
+    if (page > 0) goTo(page - 1, pageCursors[page - 1]);
+  }
 
   async function seen(id: string) {
     setItems((old) => old?.map((m) => (m.id === id ? { ...m, is_new: false } : m)) ?? null);
@@ -119,7 +145,13 @@ export function MatchList({ profileId, reloadKey }: { profileId: string; reloadK
           </article>
         );
       })}
-      {cursor && <button className="btn-outline loadmore" onClick={() => load(cursor)}>Load more</button>}
+      {(page > 0 || nextCursor) && (
+        <nav className="pager" aria-label="Matches pages">
+          <button className="btn-outline" onClick={newer} disabled={page === 0 || loading}>← Newer</button>
+          <span className="mono">Page {page + 1}</span>
+          <button className="btn-outline" onClick={older} disabled={!nextCursor || loading}>Older →</button>
+        </nav>
+      )}
     </section>
   );
 }

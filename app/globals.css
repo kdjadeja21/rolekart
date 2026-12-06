@@ -158,3 +158,6 @@ a.mono:hover { color: var(--ink); }
   .m-num { font-size: 56px; }
   .m-num span { font-size: 20px; }
 }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 32px; padding-top: 16px; border-top: 2px solid var(--ink); }
+.pager .btn-outline:disabled { opacity: 0.35; }
+@media (max-width: 420px) { .pager .btn-outline { padding: 12px 14px; } }
