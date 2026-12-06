@@ -127,3 +127,7 @@ The user API still accepts `run_days` and `results_ready_by` on a direct call. A
 ## 6 Dec 2026: Google sign-in will use Clerk (future scope)
 
 Decided 6 Dec 2026: when Google sign-in is added, it will go through Clerk, not Supabase Auth's Google provider. No Clerk code now. Until then, sign-in stays email and password through Supabase Auth. Real confirmation emails still depend on a proper mailer, so sign-ups should stay limited to the Supabase team or the test login.
+
+## 6 Dec 2026: Run now only for a user's first run (future scope)
+
+Run now is shown only for a user's first run after sign-in (so new users see results quickly); afterwards runs happen only on the Mon/Wed/Fri schedule, so on-demand runs cannot overload the Worker bot. Not built yet.
