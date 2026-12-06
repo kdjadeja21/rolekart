@@ -33,10 +33,10 @@ export default function LoginPage() {
 
   return (
     <main className="wrap">
-      <section className="hero">
+      <section className="hero masthead">
         <span className="wordmark">RoleKart</span>
         <div className="hero-row"><h1>Sign in</h1></div>
-        <span className="mono">Fresh openings / live-checked links / match score</span>
+        <span className="kicker">Fresh openings / live-checked links / match score</span>
       </section>
       <form className="form" onSubmit={submit}>
         <h2>{mode === "signin" ? "Welcome back" : "Create an account"}</h2>

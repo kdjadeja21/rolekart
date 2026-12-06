@@ -1,6 +1,6 @@
 # Status
 
-As of 6 Dec 2026, 10:55 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
+As of 6 Dec 2026, 12:00 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
 
 Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freeze the contract, hand-fire a mock sweep and match, then run 10 seed profiles overnight and confirm shared sweeps and a 07:00 finish. The database schema, agent API, and `pg_cron` scheduler from later phases already live in this repo so that test can run for real.
 
@@ -26,19 +26,19 @@ Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freez
 
 ## Phase 1 and 2 slice (overnight 5 to 6 Dec 2026)
 
-Goal approved at 23:46 IST: by about 07:00 IST the owner can log in, add a profile, press Run now, and see matches with NEW tags and only active contacts once the Worker finishes.
+Goal approved at 23:46 IST on 5 Dec: the owner can log in, add a profile, press Run now, and see matches with NEW tags and only active contacts once the Worker finishes.
 
 | Item | State |
 | --- | --- |
-| User API: auth, profiles (409, Idempotency-Key), PATCH, POST /runs, runs, matches, seen, usage | In review. No migration needed. Tests in `test/user-api.test.ts`. |
-| Dashboard: login, profiles, Run now, matches | In review (stacked PR). |
-| Supabase Auth URL settings (Site URL, redirect URLs) | Needs the owner in the Supabase dashboard. See operations. |
+| User API: auth, profiles (409, Idempotency-Key), PATCH, POST /runs, runs, matches, seen, usage | Done. [PR #8](https://github.com/kdjadeja21/rolekart/pull/8), merged 10:55 IST. Tests in `test/user-api.test.ts`. No migration. |
+| Dashboard: login, profiles, Run now, matches | Done. [PR #9](https://github.com/kdjadeja21/rolekart/pull/9), merged 10:56 IST. Editorial redesign in [PR #11](https://github.com/kdjadeja21/rolekart/pull/11) and [PR #12](https://github.com/kdjadeja21/rolekart/pull/12). Polish (typography, empty states, loading, failed-run styling, drop leftover Tailwind) is in the `fix/editorial-polish` PR. |
+| Supabase Auth URL settings (Site URL, redirect URLs) | Production login works with the test account. Confirm Site URL `https://rolekart.vercel.app` and the redirect URLs in the Supabase dashboard still match [operations.md](operations.md). |
 
 Link re-check at publish time is deferred. The dashboard shows a "may be closed" note on links that are not `ok`.
 
 ## Incident: results 500 (6 Dec 2026)
 
-Sweep `1efd7327-6d82-445c-89a5-ef8c98568020` failed with `results_500` at 10:41 IST. Root cause and fix: [decisions.md](decisions.md), hotfix branch `fix/results-500`. Until the hotfix is merged and `20261206105500_repair_double_encoded_jsonb.sql` is applied, production still returns 500 on `POST /results`.
+Sweep `1efd7327-6d82-445c-89a5-ef8c98568020` failed with `results_500` at 10:41 IST. Root cause and fix: [decisions.md](decisions.md). [PR #10](https://github.com/kdjadeja21/rolekart/pull/10) merged at 10:53 IST and the `repair_double_encoded_jsonb` migration was applied. A later Run now on the test profile succeeded and published matches.
 
 ## Deferred
 

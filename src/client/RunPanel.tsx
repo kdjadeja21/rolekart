@@ -14,6 +14,7 @@ interface Run {
   sweeps?: { segment_key: string; status: string }[];
 }
 const ACTIVE = new Set(["queued", "dispatched", "running"]);
+const FAILED = new Set(["failed", "timed_out"]);
 const fmt = (s: string | null) =>
   s ? new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
 
@@ -77,11 +78,12 @@ export function RunPanel({ profileId, active, onFinished }: { profileId: string;
   }
 
   const running = run ? ACTIVE.has(run.status) : false;
+  const failed = run ? FAILED.has(run.status) : false;
   return (
-    <section className="runblock">
+    <section className={failed ? "runblock is-failed" : "runblock"}>
       <div className="row">
         <div>
-          <h3>Run now</h3>
+          <h2>Run now</h2>
           <p>Searches now instead of waiting for the overnight run. Results usually take 20 to 60 minutes.</p>
         </div>
         <button className="btn-ink" onClick={runNow} disabled={busy || running || !active}>

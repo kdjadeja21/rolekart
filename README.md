@@ -16,7 +16,7 @@ The backend is the source of truth. [docs/backend-design.md](docs/backend-design
 
 - `app/agent/runs/[id]/`: Next.js route handlers for `context`, `status`, and `results`
 - `app/me`, `app/profiles`, `app/runs`, `app/matches`: user API route handlers (Supabase Auth bearer)
-- `app/login`, `app/dashboard`, `src/client/`: the dashboard (sign-in, profiles, Run now, matches)
+- `app/login`, `app/dashboard`, `src/client/`: the dashboard (sign-in, profiles, Run now, matches). Styles live in `app/globals.css`.
 - `src/server/`: agent logic, bot auth, user API (`user-api.ts`, `user-auth.ts`, `user-routes.ts`), Postgres client, mock mode
 - `src/contract/`: frozen result schema v1.1 and context shapes
 - `supabase/migrations/`: schema, scheduling functions, cron jobs, `in_flight_cap`

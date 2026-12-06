@@ -24,17 +24,11 @@
   "homepage": "https://github.com/kdjadeja21/rolekart#readme",
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
-    "@tailwindcss/postcss": "4.3.5",
-    "class-variance-authority": "0.7.1",
-    "clsx": "2.1.1",
     "jose": "6.3.0",
     "next": "16.5.0",
-    "postcss": "8.5.34",
     "postgres": "3.4.10",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "tailwind-merge": "3.7.3",
-    "tailwindcss": "4.3.5",
     "zod": "4.6.7"
   },
   "devDependencies": {

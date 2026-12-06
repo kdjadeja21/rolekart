@@ -97,3 +97,24 @@ The first real Run now failed: every `POST /results` returned 500. postgres.js s
 - **Errors are visible.** Agent routes log `message` (300 characters) and the SQLSTATE `code` for a 500, never bodies or headers, and return `{"error":"internal_error"}` instead of an empty 500. Before, the log held only a minified class name.
 - **Repair migration** `20261206105500_repair_double_encoded_jsonb.sql` converts string-scalar jsonb back to objects. It is idempotent.
 - **Failed runs are not resurrected.** The sweep that hit this stays `failed` (see 5 Dec: failed sweeps are not reused). The Worker's 16 held jobs were not stored.
+
+## 6 Dec 2026: Editorial dashboard (PRs #11 and #12)
+
+[PR #11](https://github.com/kdjadeja21/rolekart/pull/11) (merged 11:18 IST) and [PR #12](https://github.com/kdjadeja21/rolekart/pull/12) (merged 11:33 IST) redesigned the dashboard, login, home, and forms in an editorial style: Space Grotesk and JetBrains Mono, paper / ink / signal colours, sharp edges, large match scores, NEW tags, and Newer/Older pagination. Those PRs skipped the project docs.
+
+PR #11 also added Tailwind v4 and unused shadcn-style components in `src/ui`. PR #12 moved the pages back to plain CSS classes in `app/globals.css` but left the Tailwind toolchain and those components in the tree. That mixed setup is reversed in the follow-up polish PR: the dashboard stays plain CSS, as decided earlier on this date under "Phase 2 minimal dashboard".
+
+## 6 Dec 2026: Editorial polish after the first visual review
+
+A review of the live editorial UI on production found leftover #11 code, typography that uppercased emails and dates, a noisy "X: not found" on almost every match, a misleading empty state for "Only new", raw segment keys, weak loading states, and skipped docs. The polish PR on `fix/editorial-polish` does the following:
+
+- **Uppercase is only for short labels** (`.kicker`, form legends). `.mono` keeps the mono font for emails, dates, company meta, and warnings, in normal case.
+- **No "X: not found".** A company X link renders only when there is a handle.
+- **"Only new" empty copy** is "You're all caught up. No new matches right now.", distinct from a profile that has never had matches.
+- **Search labels** format `role_type|locations|stack_family` as "Internship · Ahmedabad, Remote · Full-stack".
+- **Loading** uses a simple editorial skeleton and `aria-busy`. AuthGate shows the top bar and a skeleton, not a blank page.
+- **Failed and timed-out runs** invert the Run now block (ink background) so they are distinct from a successful or in-progress orange block.
+- **Heading order** is h1, then h2 (Run now, Matches, profile names), then h3 for job titles.
+- **Tailwind and unused `src/ui` components are removed.** One stylesheet, no PostCSS config.
+- Cheap layout fixes: looser profile titles, pay aligned in a two-column grid, match-bar fill uses `--signal-text` on `--track` (about 3.8:1), and in-flight match page fetches are aborted.
+
