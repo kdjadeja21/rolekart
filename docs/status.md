@@ -1,6 +1,6 @@
 # Status
 
-As of 6 Dec 2026, 12:07 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
+As of 6 Dec 2026, 12:15 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
 
 Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freeze the contract, hand-fire a mock sweep and match, then run 10 seed profiles overnight and confirm shared sweeps and a 07:00 finish. The database schema, agent API, and `pg_cron` scheduler from later phases already live in this repo so that test can run for real.
 
@@ -53,3 +53,4 @@ These are not Phase 0 work. They come from later sections of the design, or were
 - **Raising `in_flight_cap`** above 1, until the Worker can take more than one job at a time.
 - **Google sign-in via Clerk.** Decided 6 Dec 2026 as future scope. No Clerk code yet. Sign-in stays email and password through Supabase Auth.
 - **Ignore `run_days` and `results_ready_by` on the user API** so a direct `POST`/`PATCH /profiles` cannot change the product-controlled schedule. The dashboard already omits those fields.
+- **Run now only on a user's first run.** After sign-in, Run now is shown only for the first run so new users see results quickly; later runs follow the Mon/Wed/Fri schedule, so on-demand runs cannot overload the Worker. Not built yet. Decided 6 Dec 2026 as future scope.
