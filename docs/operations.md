@@ -122,3 +122,11 @@ For a live API check of the database path, `GET /agent/runs/<non-fixture-uuid>/c
 **`dispatch_queued_runs()` posts nothing.** Check that the Vault names `rolekart_dispatch_fn_url` and `rolekart_dispatch_fn_auth` exist. Without them the function logs a warning and skips the HTTP call.
 
 **Pooler host `aws-0-...` and "tenant not found".** That index was guessed from the region. Use the host from Connect. For this project it has been `aws-1-ap-south-1.pooler.supabase.com`.
+
+## Re-running a failed sweep or segment
+
+`rolekart.trigger_sweep_now` returns `already_failed` for a sweep that failed today and does not queue another. This is deliberate: its result batches are recorded, and a rerun could be rejected as a changed batch. Choices:
+
+- **Same day, one profile:** `select rolekart.trigger_run_now('<profile_id>')` after the active on-demand run ends. The run uses `fallback_search`, because the segment's sweep failed, and the Worker searches for that profile alone.
+- **Shared sweep for the segment:** the next local day, `trigger_sweep_now` or the Monday, Wednesday, Friday tick creates a fresh sweep, because there is one sweep per segment per local date.
+- To force a same-day sweep, delete the failed sweep row first. That is destructive, so ask the owner. Its batches cascade with it.

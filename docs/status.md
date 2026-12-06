@@ -1,6 +1,6 @@
 # Status
 
-As of 5 Dec 2026, 23:38 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
+As of 6 Dec 2026, 10:55 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
 
 Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freeze the contract, hand-fire a mock sweep and match, then run 10 seed profiles overnight and confirm shared sweeps and a 07:00 finish. The database schema, agent API, and `pg_cron` scheduler from later phases already live in this repo so that test can run for real.
 
@@ -23,6 +23,10 @@ Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freez
 | `RK_MOCK_CONTEXT=0` on Vercel, then a production deploy | Pending. Do this before the overnight window. Mock is still on (`1`). |
 | Overnight window, Sunday 6 Dec 2026 into Monday 7 Dec 2026, 00:00 to 07:00 IST | Pending. Runs only on `run_days`. This is the next Monday window. |
 | At 07:00 IST on 7 Dec 2026, `select rolekart.phase0_report('2026-12-07');` | Pending. Pass means `checks` shows `one_sweep_per_segment: true`, `shared_segments: 3`, `profiles_due: 10`, `matches_succeeded: 10`, `all_matches_before_ready_by: true`. |
+
+## Incident: results 500 (6 Dec 2026)
+
+Sweep `1efd7327-6d82-445c-89a5-ef8c98568020` failed with `results_500` at 10:41 IST. Root cause and fix: [decisions.md](decisions.md), hotfix branch `fix/results-500`. Until the hotfix is merged and `20261206105500_repair_double_encoded_jsonb.sql` is applied, production still returns 500 on `POST /results`.
 
 ## Deferred
 
