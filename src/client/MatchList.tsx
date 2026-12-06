@@ -14,6 +14,13 @@ interface Match {
 
 const xUrl = (h: string | null) => (h ? `https://x.com/${h.replace(/^@/, "")}` : undefined);
 
+const URGENT_DAYS = 7;
+function isUrgent(deadline: string | null): boolean {
+  if (!deadline) return false;
+  const t = Date.parse(deadline);
+  return !Number.isNaN(t) && t - Date.now() <= URGENT_DAYS * 86_400_000;
+}
+
 export function MatchList({ profileId, reloadKey }: { profileId: string; reloadKey: number }) {
   const [items, setItems] = useState<Match[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -41,69 +48,78 @@ export function MatchList({ profileId, reloadKey }: { profileId: string; reloadK
   }
 
   return (
-    <section>
-      <div className="row">
+    <section className="matches">
+      <div className="matches-head">
         <h2>Matches</h2>
-        <label className="check small"><input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} />Only new</label>
+        <label className="only-new mono"><input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} />Only new</label>
       </div>
       {error && <p className="error">{error}</p>}
-      {items === null && !error && <p className="muted">Loading…</p>}
-      {items?.length === 0 && <p className="muted card">No matches yet. Press Run now, or wait for the next overnight run.</p>}
+      {items === null && !error && <p className="mono" style={{ marginTop: 24 }}>Loading…</p>}
+      {items?.length === 0 && <p className="m-why">No matches yet. Press Run now, or wait for the next overnight run.</p>}
       {items?.map((m) => {
         const apply = safeHref(m.job.apply_url);
+        const pct = Math.max(0, Math.min(100, m.match_pct));
+        const urgent = isUrgent(m.job.deadline);
+        const meta = [m.company.name, ROLE_LABELS[m.job.job_type] ?? m.job.job_type, m.job.location_text].filter(Boolean).join(" / ");
         return (
-          <article key={m.id} className={`card match ${m.is_new ? "is-new" : ""}`}>
-            <div className="row">
-              <div>
-                <h3>
-                  {m.job.title} {m.is_new && <span className="badge new">NEW</span>}
-                  {m.is_trending && <span className="badge trend" title={m.trend_reason ?? ""}>Trending</span>}
-                </h3>
-                <p className="muted">
-                  {m.company.name} · {ROLE_LABELS[m.job.job_type] ?? m.job.job_type}
-                  {m.job.location_text ? ` · ${m.job.location_text}` : ""}{m.job.pay_text ? ` · ${m.job.pay_text}` : ""}
-                  {m.job.deadline ? ` · apply by ${m.job.deadline}` : ""}
+          <article key={m.id} className="m">
+            <div className="m-score">
+              <div className="m-num">{m.match_pct}<span>%</span></div>
+              <div className="m-bar" role="img" aria-label={`${m.match_pct}% match`}><i style={{ width: `${pct}%` }} /></div>
+            </div>
+            <div>
+              <div className="m-top">
+                <div>
+                  <h3>
+                    {m.job.title}
+                    {m.is_new && <span className="tag-new">NEW</span>}
+                    {m.is_trending && <span className="mono tag-trend" title={m.trend_reason ?? ""}>Trending</span>}
+                  </h3>
+                  <p className="mono m-meta">
+                    {meta}
+                    {m.job.deadline && <> / <span className={urgent ? "urgent" : undefined}>apply by {m.job.deadline}</span></>}
+                  </p>
+                </div>
+                {m.job.pay_text && <div className="m-pay">{m.job.pay_text}</div>}
+              </div>
+              <p className="m-why">{m.why}</p>
+              {(m.matched_skills.length > 0 || m.missing_skills.length > 0) && (
+                <p className="m-skills">
+                  {m.matched_skills.map((s) => <span key={`m-${s}`}>{s}</span>)}
+                  {m.missing_skills.map((s) => <span key={`x-${s}`} className="gap">{s}</span>)}
                 </p>
+              )}
+              {m.skill_gap?.skills?.length ? (
+                <p className="m-gap">Gap to close: {m.skill_gap.skills.join(", ")}{m.skill_gap.suggested_project ? `. Try: ${m.skill_gap.suggested_project}` : ""}</p>
+              ) : null}
+              <div className="m-links">
+                {apply && <a className="apply" href={apply} target="_blank" rel="noopener noreferrer nofollow" onClick={() => seen(m.id)}>Apply ↗</a>}
+                {m.job.may_be_closed && <span className="mono urgent">Link could not be fully checked; it may be closed.</span>}
+                {safeHref(m.company.linkedin_url) && <a href={safeHref(m.company.linkedin_url)} target="_blank" rel="noopener noreferrer nofollow">Company LinkedIn</a>}
+                {m.company.x_handle ? <a href={xUrl(m.company.x_handle)} target="_blank" rel="noopener noreferrer nofollow">X</a> : <span className="mono">X: not found</span>}
+                {m.is_new && <button className="linkbtn" onClick={() => seen(m.id)}>Mark seen</button>}
               </div>
-              <div className="pct">{m.match_pct}%</div>
+              {m.company.contacts.length > 0 && (
+                <div className="m-contacts">
+                  <span className="mono">People to contact</span>
+                  <ul>
+                    {m.company.contacts.map((c, i) => (
+                      <li key={i}>
+                        <strong>{c.name}</strong>{c.title ? `, ${c.title}` : ""}{" "}
+                        {safeHref(c.linkedin_url) && <a href={safeHref(c.linkedin_url)} target="_blank" rel="noopener noreferrer nofollow">LinkedIn</a>}{" "}
+                        {c.x_handle && <a href={xUrl(c.x_handle)} target="_blank" rel="noopener noreferrer nofollow">X</a>}{" "}
+                        {safeHref(c.evidence_url) && <a className="mono" href={safeHref(c.evidence_url)} target="_blank" rel="noopener noreferrer nofollow">source</a>}{" "}
+                        <span className="mono">({c.confidence} confidence)</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
-            <p>{m.why}</p>
-            {(m.matched_skills.length > 0 || m.missing_skills.length > 0) && (
-              <p className="small">
-                {m.matched_skills.map((s) => <span key={`m-${s}`} className="chip ok">{s}</span>)}
-                {m.missing_skills.map((s) => <span key={`x-${s}`} className="chip gap">{s}</span>)}
-              </p>
-            )}
-            {m.skill_gap?.skills?.length ? (
-              <p className="small muted">Gap to close: {m.skill_gap.skills.join(", ")}{m.skill_gap.suggested_project ? `. Try: ${m.skill_gap.suggested_project}` : ""}</p>
-            ) : null}
-            <div className="row links">
-              {apply && <a className="primary-link" href={apply} target="_blank" rel="noopener noreferrer nofollow" onClick={() => seen(m.id)}>Apply ↗</a>}
-              {m.job.may_be_closed && <span className="small warn">Link could not be fully checked; it may be closed.</span>}
-              {safeHref(m.company.linkedin_url) && <a href={safeHref(m.company.linkedin_url)} target="_blank" rel="noopener noreferrer nofollow">Company LinkedIn</a>}
-              {m.company.x_handle ? <a href={xUrl(m.company.x_handle)} target="_blank" rel="noopener noreferrer nofollow">X</a> : <span className="small muted">X: not found</span>}
-              {m.is_new && <button className="link" onClick={() => seen(m.id)}>Mark seen</button>}
-            </div>
-            {m.company.contacts.length > 0 && (
-              <div className="contacts">
-                <p className="small muted">People to contact</p>
-                <ul>
-                  {m.company.contacts.map((c, i) => (
-                    <li key={i}>
-                      <strong>{c.name}</strong>{c.title ? `, ${c.title}` : ""}{" "}
-                      {safeHref(c.linkedin_url) && <a href={safeHref(c.linkedin_url)} target="_blank" rel="noopener noreferrer nofollow">LinkedIn</a>}{" "}
-                      {c.x_handle && <a href={xUrl(c.x_handle)} target="_blank" rel="noopener noreferrer nofollow">X</a>}{" "}
-                      {safeHref(c.evidence_url) && <a className="small muted" href={safeHref(c.evidence_url)} target="_blank" rel="noopener noreferrer nofollow">source</a>}{" "}
-                      <span className="small muted">({c.confidence} confidence)</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </article>
         );
       })}
-      {cursor && <button onClick={() => load(cursor)}>Load more</button>}
+      {cursor && <button className="btn-outline loadmore" onClick={() => load(cursor)}>Load more</button>}
     </section>
   );
 }

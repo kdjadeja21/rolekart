@@ -22,23 +22,33 @@ export default function ProfilePage() {
 
   if (error) return <p className="error">{error} <Link href="/dashboard">Back</Link></p>;
   if (!p) return <p className="muted">Loading…</p>;
+  const meta = [p.role_types.map((r) => ROLE_LABELS[r] ?? r).join(", "), p.experience_level, p.locations.join(" + ")].filter(Boolean).join(" / ");
   return (
     <>
-      <p><Link href="/dashboard">← Profiles</Link></p>
-      <div className="row">
-        <h1>{p.name} {!p.is_active && <span className="badge">Paused</span>}</h1>
-        <button onClick={() => setEditing(!editing)}>{editing ? "Close" : "Edit"}</button>
-      </div>
+      <section className="hero">
+        <Link href="/dashboard" className="mono">← All profiles</Link>
+        <div className="hero-row">
+          <h1>{p.name}</h1>
+          <button className="btn-outline" onClick={() => setEditing(!editing)}>{editing ? "Close" : "Edit"}</button>
+        </div>
+        <span className="mono">{meta}{!p.is_active ? " / Paused" : ""}</span>
+      </section>
       {editing ? (
         <ProfileForm key={p.id} initial={p} onSaved={() => { setEditing(false); load(); }} />
       ) : (
-        <section className="card small">
-          <p>{p.role_types.map((r) => ROLE_LABELS[r] ?? r).join(", ")} · {p.locations.join(", ")}{p.experience_level ? ` · ${p.experience_level}` : ""}</p>
-          <p>Skills: {p.skills.join(", ") || "none yet"}</p>
-          <p className="muted">
-            Overnight runs: {p.run_days.map((d) => DAY_LABELS[d - 1]).join(", ")}, ready by {p.results_ready_by}.{" "}
-            {p.search_mode === "segment" ? `Shared search: ${p.segments.join("; ")}` : "Own search (add skills to join a shared search)."}
-          </p>
+        <section className="spec">
+          <div className="spec-cell">
+            <span className="mono">Skills</span>
+            <p>{p.skills.join(", ") || "None yet"}</p>
+          </div>
+          <div className="spec-cell">
+            <span className="mono">Overnight runs</span>
+            <p>{p.run_days.map((d) => DAY_LABELS[d - 1]).join(", ")}, ready by {p.results_ready_by}</p>
+          </div>
+          <div className="spec-cell">
+            <span className="mono">Search</span>
+            <p>{p.search_mode === "segment" ? `Shared: ${p.segments.join("; ")}` : "Own search (add skills to join a shared search)"}</p>
+          </div>
         </section>
       )}
       <RunPanel profileId={p.id} active={p.is_active} onFinished={onFinished} />

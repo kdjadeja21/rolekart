@@ -36,9 +36,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="topbar">
-        <Link href="/dashboard" className="brand">RoleKart</Link>
-        <span className="muted small">{email}</span>
-        <button className="link" onClick={() => supabase().auth.signOut()}>Sign out</button>
+        <div className="topbar-in">
+          <Link href="/dashboard" className="wordmark">RoleKart</Link>
+          <span className="mono">{email}</span>
+          <button className="signout" onClick={() => supabase().auth.signOut()}>Sign out</button>
+        </div>
       </header>
       <main className="wrap">{children}</main>
     </>

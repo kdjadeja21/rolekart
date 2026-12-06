@@ -78,22 +78,22 @@ export function RunPanel({ profileId, active, onFinished }: { profileId: string;
 
   const running = run ? ACTIVE.has(run.status) : false;
   return (
-    <section className="card runpanel">
+    <section className="runblock">
       <div className="row">
         <div>
           <h3>Run now</h3>
-          <p className="muted small">Searches now instead of waiting for the overnight run. Results usually take 20 to 60 minutes.</p>
+          <p>Searches now instead of waiting for the overnight run. Results usually take 20 to 60 minutes.</p>
         </div>
-        <button className="primary" onClick={runNow} disabled={busy || running || !active}>
+        <button className="btn-ink" onClick={runNow} disabled={busy || running || !active}>
           {running ? "Running…" : busy ? "Starting…" : "Run now"}
         </button>
       </div>
       {run && (
         <p className={`status s-${run.status}`}>
-          <strong>{run.status}</strong> · {describe(run)} <span className="muted small">Started {fmt(run.created_at)}{run.finished_at ? `, finished ${fmt(run.finished_at)}` : ""}</span>
+          <strong>{run.status}</strong> · {describe(run)} <span className="mono">Started {fmt(run.created_at)}{run.finished_at ? `, finished ${fmt(run.finished_at)}` : ""}</span>
         </p>
       )}
-      {msg && <p className="muted">{msg}</p>}
+      {msg && <p>{msg}</p>}
     </section>
   );
 }
