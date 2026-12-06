@@ -1,3 +1,20 @@
+@layer theme, legacy, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --font-sans: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --color-bg: #F6F6F3;
+  --color-ink: #111111;
+  --color-muted: #55554F;
+  --color-rule: #CFCEC6;
+  --color-track: #DAD9D2;
+  --color-signal: #FF4F1F;
+  --color-signal-text: #C93208;
+}
+
+@layer legacy {
 :root { --bg: #F6F6F3; --ink: #111111; --muted: #55554F; --rule: #CFCEC6; --track: #DAD9D2; --signal: #FF4F1F; --signal-text: #C93208; --font-display: var(--font-space-grotesk), system-ui, sans-serif; --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace; --fg: #14161a; --line: #e3e6ea; --card: #fff; --accent: #2f5bea; --ok: #1d8a4e; --warn: #b26a00; --err: #c0362c; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 15px/1.5 var(--font-display); color: var(--ink); background: var(--bg); }
@@ -110,3 +127,4 @@ a.mono:hover { color: var(--ink); }
 }
 .runblock .row { gap: 24px; }
 .runblock .status { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid var(--ink); }
+}
