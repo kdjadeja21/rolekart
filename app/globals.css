@@ -131,3 +131,30 @@ a.mono:hover { color: var(--ink); }
 .signout:hover:not(:disabled), .m-links .linkbtn:hover:not(:disabled) { background: none; color: var(--ink); }
 .hero .lede { margin-top: 24px; max-width: 60ch; font-size: 17px; line-height: 1.5; }
 .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
+
+.m > *, .m-top > *, .plist-row > *, .spec-cell { min-width: 0; }
+.m, .plist-row, .spec-cell { overflow-wrap: anywhere; }
+.topbar-in .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signout { flex: none; }
+@media (max-width: 800px) {
+  .m { padding: 24px 0; }
+  .m-score { padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+  .m h3 { font-size: 24px; }
+  .m-pay { font-size: 26px; white-space: normal; }
+  .m-top { gap: 12px; }
+  .m-links { gap: 12px 20px; }
+  .m-links a, .m-links button { padding: 8px 0; }
+  .runblock { padding: 20px; }
+  .runblock .row > * { width: 100%; }
+  .runblock h3 { font-size: 24px; }
+  .btn-ink, .runblock button { width: 100%; }
+  .plist-name { font-size: 24px; }
+  .hero { padding: 24px 0 32px; }
+  .hero-row .btn-outline { width: 100%; }
+  .matches { margin-top: 48px; }
+}
+@media (max-width: 420px) {
+  .topbar-in { gap: 12px; }
+  .m-num { font-size: 56px; }
+  .m-num span { font-size: 20px; }
+}
