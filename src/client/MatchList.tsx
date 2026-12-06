@@ -65,7 +65,7 @@ export function MatchList({ profileId, reloadKey }: { profileId: string; reloadK
     goTo(page + 1, nextCursor);
   }
   function newer() {
-    if (page > 0) goTo(page - 1, pageCursors[page - 1]);
+    if (page > 0) goTo(page - 1, pageCursors[page - 1] ?? null);
   }
 
   async function seen(id: string) {
