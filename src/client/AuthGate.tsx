@@ -5,6 +5,19 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
 import { supabase } from "./supabase.ts";
 
+function PageSkeleton({ label }: { label: string }) {
+  return (
+    <>
+      <p className="sr-only">{label}</p>
+      <div aria-hidden="true">
+        <span className="skel skel-title" />
+        <span className="skel skel-line" />
+        <span className="skel skel-line" style={{ maxWidth: "32ch" }} />
+      </div>
+    </>
+  );
+}
+
 /** Renders children only for a signed-in user; bootstraps the users row via GET /me. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -31,8 +44,32 @@ export function AuthGate({ children }: { children: ReactNode }) {
     };
   }, [router]);
 
-  if (error) return <main className="wrap"><p className="error">{error}</p></main>;
-  if (email === null) return <main className="wrap"><p className="mono" style={{ marginTop: 32 }}>Loading…</p></main>;
+  if (error) {
+    return (
+      <>
+        <header className="topbar">
+          <div className="topbar-in">
+            <Link href="/dashboard" className="wordmark">RoleKart</Link>
+          </div>
+        </header>
+        <main className="wrap"><p className="error">{error}</p></main>
+      </>
+    );
+  }
+  if (email === null) {
+    return (
+      <>
+        <header className="topbar">
+          <div className="topbar-in">
+            <Link href="/dashboard" className="wordmark">RoleKart</Link>
+          </div>
+        </header>
+        <main className="wrap" aria-busy="true" aria-live="polite">
+          <PageSkeleton label="Loading your account…" />
+        </main>
+      </>
+    );
+  }
   return (
     <>
       <header className="topbar">

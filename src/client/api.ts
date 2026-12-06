@@ -44,10 +44,11 @@ export function safeHref(u: unknown): string | undefined {
   }
 }
 
-export const ROLE_LABELS: Record<string, string> = {
-  full_time: "Full-time",
-  internship: "Internship",
-  contract: "Contract",
-  freelance: "Freelance",
-};
-export const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export {
+  DAY_LABELS,
+  ROLE_LABELS,
+  STACK_LABELS,
+  formatSearchLabel,
+  formatSegmentKey,
+  matchesEmptyCopy,
+} from "../lib/labels.ts";
