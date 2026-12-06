@@ -4,6 +4,7 @@ Notable changes to this repository, by merge date in IST (`Asia/Calcutta`).
 
 ## Unreleased
 
+- Fix `POST /profiles` (and other user-API array fields) on postgres.js: JSON-text parameters are cast `$n::text::jsonb` before `jsonb_array_elements_text`. Without that, the live driver can present the value as a jsonb string scalar and the handler returns 500.
 - Phase 1 user API (PR "Phase 1 user API"). Supabase Auth access tokens verified in each route handler (ES256, local JWKS check). `GET /me` (creates the `users` row on first call), `POST /profiles` (server `identity_key`, 409 `profile_exists`, `Idempotency-Key` replay), `GET /profiles`, `GET`/`PATCH /profiles/{id}`, `POST /runs` (on-demand, 202 / 409 `run_in_progress` / 429 `on_demand_limit_reached`), `GET /runs/{id}`, `GET /profiles/{id}/runs`, `GET /profiles/{id}/matches` (NEW tags, active contacts only, filters, cursor), `POST /matches/{id}/seen`, `GET /profiles/{id}/usage`. Queries run as the `authenticated` role with the caller's claims, so RLS enforces ownership. No migration.
 
 ## 5 Dec 2026

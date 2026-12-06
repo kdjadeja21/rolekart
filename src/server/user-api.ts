@@ -206,10 +206,10 @@ export async function createProfile(
           `insert into public.profiles (user_id, name, person_email, identity_key, role_types, locations, experience_level,
                                         about, portfolio_url, github_url, linkedin_url, x_handle, skills, run_days,
                                         results_ready_by, is_active)
-           values ($1, $2, $3, '', array(select jsonb_array_elements_text($4::jsonb)),
-                   array(select jsonb_array_elements_text($5::jsonb)), $6, $7, $8, $9, $10, $11,
-                   array(select jsonb_array_elements_text($12::jsonb)),
-                   array(select (jsonb_array_elements_text($13::jsonb))::smallint), $14::time, $15::boolean)
+           values ($1, $2, $3, '', array(select jsonb_array_elements_text($4::text::jsonb)),
+                   array(select jsonb_array_elements_text($5::text::jsonb)), $6, $7, $8, $9, $10, $11,
+                   array(select jsonb_array_elements_text($12::text::jsonb)),
+                   array(select (jsonb_array_elements_text($13::text::jsonb))::smallint), $14::time, $15::boolean)
            returning id`,
           [
             user.id, p.name, p.person_email ?? null, json(p.role_types), json(p.locations), p.experience_level ?? null,
@@ -260,16 +260,16 @@ export async function getProfile(db: Db, user: AuthUser, id: string): Promise<Ap
 const PATCH_SQL: Record<keyof ProfileInput, (i: number) => string> = {
   name: (i) => `$${i}`,
   person_email: (i) => `$${i}`,
-  role_types: (i) => `array(select jsonb_array_elements_text($${i}::jsonb))`,
-  locations: (i) => `array(select jsonb_array_elements_text($${i}::jsonb))`,
+  role_types: (i) => `array(select jsonb_array_elements_text($${i}::text::jsonb))`,
+  locations: (i) => `array(select jsonb_array_elements_text($${i}::text::jsonb))`,
   experience_level: (i) => `$${i}`,
   about: (i) => `$${i}`,
   portfolio_url: (i) => `$${i}`,
   github_url: (i) => `$${i}`,
   linkedin_url: (i) => `$${i}`,
   x_handle: (i) => `$${i}`,
-  skills: (i) => `array(select jsonb_array_elements_text($${i}::jsonb))`,
-  run_days: (i) => `array(select (jsonb_array_elements_text($${i}::jsonb))::smallint)`,
+  skills: (i) => `array(select jsonb_array_elements_text($${i}::text::jsonb))`,
+  run_days: (i) => `array(select (jsonb_array_elements_text($${i}::text::jsonb))::smallint)`,
   results_ready_by: (i) => `$${i}::time`,
   is_active: (i) => `$${i}::boolean`,
 };
@@ -501,7 +501,7 @@ export async function listMatches(db: Db, user: AuthUser, profileId: string, par
       ? await q.query<Record<string, unknown>>(
           `select company_id, name, title, role_kind, linkedin_url, x_handle, evidence_url, confidence
              from public.contacts
-            where status = 'active' and company_id = any (array(select jsonb_array_elements_text($1::jsonb)::uuid))
+            where status = 'active' and company_id = any (array(select jsonb_array_elements_text($1::text::jsonb)::uuid))
             order by case confidence when 'high' then 0 when 'medium' then 1 else 2 end, name`,
           [json(companyIds)],
         )

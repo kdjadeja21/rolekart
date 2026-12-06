@@ -72,3 +72,8 @@ Approved by the owner at 23:46 IST on 5 Dec 2026 as part of the overnight end-to
 - **POST /runs.** Reuses `rolekart.trigger_run_now`. 409 `run_in_progress` while the profile has an unfinished `on_demand` run. 429 `on_demand_limit_reached` after `on_demand_runs_per_user_per_day` runs for the user's local date. That key is optional in `rolekart.config`; the code default is 3 (open question 5, a product decision). After a 202 the API calls `rolekart.dispatch_queued_runs()` once so the run does not wait for the next 15-minute tick. `in_flight_cap` and sweep-first ordering still apply.
 - **Real context needs no flag change.** `RK_MOCK_CONTEXT=1` only intercepts the two fixture run ids. Any other run id, including user-triggered runs, already reads and writes the database. Turning mock off is still the plan before the overnight run.
 - **Deferred:** `DELETE /profiles/{id}`, resume upload, `GET /profiles/{id}/digest/latest`, and rate limits on `POST /profiles` (Phase 5).
+
+## 6 Dec 2026: JSON array params on postgres.js
+
+User-API writes pass arrays as JSON text (`json()`), then expand them with `jsonb_array_elements_text`. That works on PGlite, which binds parameters as text. On Vercel, postgres.js can present the same value as a jsonb string scalar, and Postgres then errors with `cannot extract elements from a scalar` (HTTP 500 on `POST /profiles`). The SQL now casts `$n::text::jsonb` first, which accepts either wire form. Found while signing in as the temporary test user against the PR #9 preview.
+
