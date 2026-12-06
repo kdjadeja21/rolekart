@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { DAY_LABELS, ROLE_LABELS, api, formatSearchLabel } from "../../../../src/client/api.ts";
+import { ROLE_LABELS, api, formatOvernightSchedule, formatSearchLabel } from "../../../../src/client/api.ts";
 import { MatchList } from "../../../../src/client/MatchList.tsx";
 import { ProfileForm, type Profile } from "../../../../src/client/ProfileForm.tsx";
 import { RunPanel } from "../../../../src/client/RunPanel.tsx";
@@ -53,7 +53,7 @@ export default function ProfilePage() {
           </div>
           <div className="spec-cell">
             <span className="kicker">Overnight runs</span>
-            <p>{p.run_days.map((d) => DAY_LABELS[d - 1]).join(", ")}, ready by {p.results_ready_by}</p>
+            <p>{formatOvernightSchedule(p.run_days, p.results_ready_by)}</p>
           </div>
           <div className="spec-cell">
             <span className="kicker">Search</span>

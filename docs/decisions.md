@@ -118,3 +118,12 @@ A review of the live editorial UI on production found leftover #11 code, typogra
 - **Tailwind and unused `src/ui` components are removed.** One stylesheet, no PostCSS config.
 - Cheap layout fixes: looser profile titles, pay aligned in a two-column grid, match-bar fill uses `--signal-text` on `--track` (about 3.8:1), and in-flight match page fetches are aborted.
 
+## 6 Dec 2026: Overnight schedule is product-controlled
+
+The add and edit profile forms no longer expose run days or the results-ready-by time. Every profile uses the product defaults: `run_days` `{1,3,5}` (Monday, Wednesday, Friday), overnight dispatch 00:00–06:00, results by 07:00 local. Users configuring their own schedule is not the intended product behaviour. The form omits those fields on `POST /profiles` and `PATCH /profiles/{id}` so an edit cannot overwrite the defaults. New profiles pick up the database defaults. The profile page still shows the schedule as read-only text (for example, "Runs Mon, Wed, Fri overnight; results by 07:00").
+
+The user API still accepts `run_days` and `results_ready_by` on a direct call. A follow-up should ignore those fields server-side so the schedule cannot be changed except by us.
+
+## 6 Dec 2026: Google sign-in will use Clerk (future scope)
+
+Decided 6 Dec 2026: when Google sign-in is added, it will go through Clerk, not Supabase Auth's Google provider. No Clerk code now. Until then, sign-in stays email and password through Supabase Auth. Real confirmation emails still depend on a proper mailer, so sign-ups should stay limited to the Supabase team or the test login.

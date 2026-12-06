@@ -48,6 +48,7 @@ export {
   DAY_LABELS,
   ROLE_LABELS,
   STACK_LABELS,
+  formatOvernightSchedule,
   formatSearchLabel,
   formatSegmentKey,
   matchesEmptyCopy,

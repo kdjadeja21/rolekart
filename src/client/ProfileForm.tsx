@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
-import { ApiError, DAY_LABELS, ROLE_LABELS, api } from "./api.ts";
+import { profileWriteBody } from "../lib/profile-form.ts";
+import { ApiError, ROLE_LABELS, api } from "./api.ts";
 
 export interface Profile {
   id: string;
@@ -24,8 +25,6 @@ export interface Profile {
   search_mode: "segment" | "fallback_search";
 }
 
-const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
-
 export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved: (p: { id: string }) => void }) {
   const idempotencyKey = useMemo(() => crypto.randomUUID(), []);
   const [f, setF] = useState({
@@ -40,8 +39,6 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved: 
     portfolio_url: initial?.portfolio_url ?? "",
     x_handle: initial?.x_handle ?? "",
     about: initial?.about ?? "",
-    run_days: initial?.run_days ?? [1, 3, 5],
-    results_ready_by: initial?.results_ready_by ?? "07:00",
     is_active: initial?.is_active ?? true,
   });
   const [busy, setBusy] = useState(false);
@@ -53,12 +50,7 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved: 
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const body = {
-      ...f,
-      locations: list(f.locations),
-      skills: list(f.skills),
-      run_days: [...f.run_days].sort(),
-    };
+    const body = profileWriteBody(f);
     try {
       const out = initial
         ? await api(`/profiles/${initial.id}`, { method: "PATCH", json: body })
@@ -112,19 +104,7 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved: 
         <label>X handle<input value={f.x_handle} onChange={(e) => set("x_handle", e.target.value)} placeholder="@handle" /></label>
       </div>
       <label>About<textarea rows={3} value={f.about} onChange={(e) => set("about", e.target.value)} /></label>
-      <fieldset>
-        <legend>Overnight runs on</legend>
-        {DAY_LABELS.map((d, i) => (
-          <label key={d} className="check">
-            <input type="checkbox" checked={f.run_days.includes(i + 1)} onChange={() => set("run_days", toggle(f.run_days, i + 1))} />
-            {d}
-          </label>
-        ))}
-      </fieldset>
-      <div className="grid2">
-        <label>Results ready by<input type="time" value={f.results_ready_by} onChange={(e) => set("results_ready_by", e.target.value)} /></label>
-        <label className="check"><input type="checkbox" checked={f.is_active} onChange={(e) => set("is_active", e.target.checked)} />Active</label>
-      </div>
+      <label className="check"><input type="checkbox" checked={f.is_active} onChange={(e) => set("is_active", e.target.checked)} />Active</label>
       {error && (
         <p className="error">
           {error.msg} {error.existing && <Link href={`/dashboard/profiles/${error.existing}`}>Open it</Link>}
