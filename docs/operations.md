@@ -33,6 +33,19 @@ Vercel project env, Production and Preview, never prefixed with `NEXT_PUBLIC_`:
 | `RK_RUN_TOKEN_SECRET` | Same value as Vault `rolekart_run_token_secret`. Verifies bot run tokens. |
 | `RK_MOCK_CONTEXT` | `1` serves fixture context for the two fixture run ids and skips the database. `0` is live mode. Still `1` until the overnight run. |
 
+Optional, Production and Preview. Defaults are committed in `src/lib/supabase-public.ts` because both values are public:
+
+| Name | Role |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase API URL for browser sign-in and JWT issuer check. Default `https://srfnpqxlfiytfksbxcoe.supabase.co`. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable (`sb_publishable_...`) key for browser sign-in. Not a secret. |
+
+`rolekart.config` keys read by the user API (optional):
+
+| Key | Default | Role |
+| --- | --- | --- |
+| `on_demand_runs_per_user_per_day` | 3 (code default) | `POST /runs` returns 429 after this many on-demand runs for the user's local date |
+
 Local only, for `scripts/fire-fixture.ts` (see `.env.example`):
 
 | Name | Role |
@@ -122,6 +135,18 @@ For a live API check of the database path, `GET /agent/runs/<non-fixture-uuid>/c
 **`dispatch_queued_runs()` posts nothing.** Check that the Vault names `rolekart_dispatch_fn_url` and `rolekart_dispatch_fn_auth` exist. Without them the function logs a warning and skips the HTTP call.
 
 **Pooler host `aws-0-...` and "tenant not found".** That index was guessed from the region. Use the host from Connect. For this project it has been `aws-1-ap-south-1.pooler.supabase.com`.
+
+## User API quick checks
+
+All user endpoints need `Authorization: Bearer <Supabase access token>`. Without it they return `401 {"error":"unauthorized"}` and never touch the database:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" https://rolekart.vercel.app/profiles   # 401
+```
+
+Logs: one line per request, `{"msg":"user_request","route":"profiles.create","method":"POST","status":201,"ms":42}`. Errors log `user_request_error` with the message only.
+
+An on-demand run from the dashboard is `POST /runs`. It queues missing segment sweeps and the `on_demand` run, then calls `rolekart.dispatch_queued_runs()` once. With `in_flight_cap = 1`, the sweep goes first and the `on_demand` run is dispatched by a later cron tick (up to 15 minutes) after the sweep finishes. Check progress with `GET /runs/{id}` (its `sweeps` array shows the shared sweep status).
 
 ## Re-running a failed sweep or segment
 

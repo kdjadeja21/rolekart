@@ -2,7 +2,7 @@
 
 RoleKart is a personal job scout. You tell it what you want (full-time, internship, contract, or freelance), where (cities or remote), and share a portfolio, GitHub, LinkedIn, or resume. Three nights a week it finds fresh openings with live-checked apply links, a skill-match score, trending roles and the gap to close, company LinkedIn and X, and people to contact.
 
-This repository is the RoleKart backend: the database, the scheduler, and the API the Worker calls. The RoleKart Worker is a separate bot. It does not sit in this repo.
+This repository is the RoleKart backend: the database, the scheduler, the API the Worker calls, and the user API behind the dashboard (Supabase Auth sign-in, profiles, Run now, matches). The RoleKart Worker is a separate bot. It does not sit in this repo.
 
 ## How the pieces fit
 
@@ -15,13 +15,14 @@ The backend is the source of truth. [docs/backend-design.md](docs/backend-design
 ## Repo layout
 
 - `app/agent/runs/[id]/`: Next.js route handlers for `context`, `status`, and `results`
-- `src/server/`: agent logic, bot auth, Postgres client, mock mode
+- `app/me`, `app/profiles`, `app/runs`, `app/matches`: user API route handlers (Supabase Auth bearer)
+- `src/server/`: agent logic, bot auth, user API (`user-api.ts`, `user-auth.ts`, `user-routes.ts`), Postgres client, mock mode
 - `src/contract/`: frozen result schema v1.1 and context shapes
 - `supabase/migrations/`: schema, scheduling functions, cron jobs, `in_flight_cap`
 - `supabase/functions/dispatch-runs/`: signs and POSTs the Worker webhook
 - `supabase/seed/`: Phase 0 test profiles (run only after approval)
 - `scripts/fire-fixture.ts`: hand-fire a fixture sweep or match
-- `test/`: contract tests, auth tests, and a simulated overnight run on PGlite
+- `test/`: contract tests, auth tests, user API tests (409, idempotency, RLS, an on-demand run end to end), and a simulated overnight run on PGlite
 - `docs/`: design, architecture, decisions, status, operations, and the Phase 0 runbook
 
 ## Quick start

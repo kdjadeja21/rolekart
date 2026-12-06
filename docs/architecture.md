@@ -12,6 +12,8 @@ RoleKart's backend owns state, scheduling, validation, and delivery to the dashb
 
 **Vercel Next.js API.** Route handlers under `app/agent/runs/[id]/` expose `GET /context`, `POST /status`, and `POST /results`. Production is https://rolekart.vercel.app, region `bom1`, auto-deployed from `main`.
 
+**User API.** Route handlers at `/me`, `/profiles`, `/profiles/{id}` (plus `/runs`, `/matches`, `/usage` below it), `/runs`, `/runs/{id}`, and `/matches/{id}/seen`. They verify the Supabase Auth access token (ES256, JWKS) and call `src/server/user-api.ts`, which runs each request as the Postgres role `authenticated` with the caller's claims, so RLS decides visibility. `POST /runs` calls `rolekart.trigger_run_now` and then kicks `rolekart.dispatch_queued_runs()` once.
+
 **RoleKart Worker.** Receives the webhook, calls the API with the run token, and posts results. It has no durable RoleKart state of its own.
 
 **Mock mode.** When `RK_MOCK_CONTEXT=1`, the two fixture run ids are served from `src/server/mock.ts` and do not touch the database. This is how the Phase 0 hand-fire works. Turn it off before the live overnight run.
@@ -62,4 +64,6 @@ Every callback carries `Authorization: Bearer <run_token>`, `X-RK-Timestamp` (un
 - **Nonces.** `public.agent_nonces` records each `(run_id, nonce)` so a replay inside the timestamp window fails.
 - **Auth order.** The route handlers verify the token before opening a database connection, so a missing `DATABASE_URL` cannot turn an unauthenticated call into a 500.
 - **RLS.** Authenticated users can read their own profiles, matches, and runs, and can read shared jobs, companies, and active contacts. Sweeps are not exposed to the user role. `agent_nonces`, `rolekart.config`, and `rolekart.run_batches` have RLS enabled and no policies. That is intentional: only the service role and the API should touch them. Supabase Advisors may report this as INFO. Leave it.
+- **User tokens.** Supabase Auth access tokens, ES256, verified against the project JWKS with issuer and audience `authenticated`. Missing or bad tokens get 401 before any database work. User handlers log route, method, status, and ms only.
+- **User requests under RLS.** Each request is one transaction with `set local role authenticated` and `request.jwt.claims` from the token. Service-role steps happen only after an ownership check passes under RLS.
 - **Untrusted input.** Everything the Worker posts is validated. The API computes `identity_key`, dedupe keys, and contact visibility. The client and the bot do not.

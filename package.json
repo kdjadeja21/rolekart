@@ -23,6 +23,8 @@
   },
   "homepage": "https://github.com/kdjadeja21/rolekart#readme",
   "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "jose": "6.3.0",
     "next": "16.5.0",
     "postgres": "3.4.10",
     "react": "19.2.0",
