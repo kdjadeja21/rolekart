@@ -147,3 +147,11 @@ curl -s -o /dev/null -w "%{http_code}\n" https://rolekart.vercel.app/profiles   
 Logs: one line per request, `{"msg":"user_request","route":"profiles.create","method":"POST","status":201,"ms":42}`. Errors log `user_request_error` with the message only.
 
 An on-demand run from the dashboard is `POST /runs`. It queues missing segment sweeps and the `on_demand` run, then calls `rolekart.dispatch_queued_runs()` once. With `in_flight_cap = 1`, the sweep goes first and the `on_demand` run is dispatched by a later cron tick (up to 15 minutes) after the sweep finishes. Check progress with `GET /runs/{id}` (its `sweeps` array shows the shared sweep status).
+
+## Re-running a failed sweep or segment
+
+`rolekart.trigger_sweep_now` returns `already_failed` for a sweep that failed today and does not queue another. This is deliberate: its result batches are recorded, and a rerun could be rejected as a changed batch. Choices:
+
+- **Same day, one profile:** `select rolekart.trigger_run_now('<profile_id>')` after the active on-demand run ends. The run uses `fallback_search`, because the segment's sweep failed, and the Worker searches for that profile alone.
+- **Shared sweep for the segment:** the next local day, `trigger_sweep_now` or the Monday, Wednesday, Friday tick creates a fresh sweep, because there is one sweep per segment per local date.
+- To force a same-day sweep, delete the failed sweep row first. That is destructive, so ask the owner. Its batches cascade with it.

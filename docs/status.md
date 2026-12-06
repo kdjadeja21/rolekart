@@ -1,6 +1,6 @@
 # Status
 
-As of 6 Dec 2026, 00:05 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
+As of 6 Dec 2026, 10:55 IST (`Asia/Calcutta`). Update this file in the PR that changes a row.
 
 Phase 0 is the overnight webhook test in the [runbook](phase0-runbook.md): freeze the contract, hand-fire a mock sweep and match, then run 10 seed profiles overnight and confirm shared sweeps and a 07:00 finish. The database schema, agent API, and `pg_cron` scheduler from later phases already live in this repo so that test can run for real.
 
@@ -33,6 +33,10 @@ Goal approved at 23:46 IST: by about 07:00 IST the owner can log in, add a profi
 | User API: auth, profiles (409, Idempotency-Key), PATCH, POST /runs, runs, matches, seen, usage | In review. No migration needed. Tests in `test/user-api.test.ts`. |
 | Dashboard: login, profiles, Run now, matches | Not started in this PR. |
 | Supabase Auth URL settings (Site URL, redirect URLs) | Needs the owner in the Supabase dashboard. See operations. |
+
+## Incident: results 500 (6 Dec 2026)
+
+Sweep `1efd7327-6d82-445c-89a5-ef8c98568020` failed with `results_500` at 10:41 IST. Root cause and fix: [decisions.md](decisions.md), hotfix branch `fix/results-500`. Until the hotfix is merged and `20261206105500_repair_double_encoded_jsonb.sql` is applied, production still returns 500 on `POST /results`.
 
 ## Deferred
 
